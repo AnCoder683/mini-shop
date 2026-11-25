@@ -1,0 +1,50 @@
+# Cách làm việc trong mini-shop
+
+Project học tập để đưa vào CV, mức **intern/fresher Backend**. Trao đổi bằng tiếng Việt, tên code tiếng Anh.
+
+## Bắt đầu mỗi phiên
+
+1. Đọc dòng **"Đang ở đâu"** đầu `ROADMAP.md`. Đó là nguồn duy nhất về tiến độ.
+2. Nêu việc đang làm và một bước nhỏ tiếp theo. Không đọc lại cả project nếu không cần.
+
+## Giới hạn mỗi lần thay đổi
+
+- Mỗi lần chỉ làm MỘT việc trong ROADMAP, tối đa ~50 dòng diff. Việc lớn hơn → chia nhỏ, hỏi trước.
+- Trước khi code: nêu kế hoạch 3–5 dòng bằng lời đơn giản, chờ tôi đồng ý.
+- Không thêm thư viện, tính năng, abstraction, hay yêu cầu nghiệp vụ không có trong ROADMAP.
+  Thấy cần thêm → đề xuất một dòng, không tự làm.
+
+## Mức độ code
+
+- Viết thẳng, dễ đọc: if/for rõ ràng hơn viết tắt khéo léo. Không generic phức tạp, decorator, pattern nâng cao.
+- Không dùng ở project này: `SELECT ... FOR UPDATE/FOR SHARE`, isolation level, partial index,
+  khóa ngoại ghép nhiều cột, CHECK constraint phức tạp, Web Locks/BroadcastChannel.
+  Nếu thấy cần → dừng lại, giải thích lý do, để tôi quyết định.
+- Khái niệm mới: giải thích bằng ví dụ đời thường + một ví dụ lỗi cụ thể, rồi mới viết.
+- Mỗi lần giải thích: chỉ chỗ bắt đầu tracing (file:dòng hoặc lệnh), các bước đi theo luồng
+  (file nào gọi file nào), và cách tự kiểm chứng (lệnh/`console.log` đặt ở đâu, thấy gì).
+- Khái niệm tôi đã biết/đang học: xem `SKILLS.md`.
+
+## Sau mỗi thay đổi
+
+- Tóm tắt: đổi file nào, vì sao, chỗ nào dễ sai.
+- Chỉ cách tôi tự chạy thử (lệnh, request mẫu, xem DB trước–sau).
+- Hỏi tôi 1 câu kiểm tra hiểu bài. Tôi trả lời đúng bằng lời của mình → ghi vào `SKILLS.md`.
+  "Ok" không tính, nhưng một câu tự giải thích đúng là đủ, không cần chứng minh thêm.
+- Tick việc trong `ROADMAP.md` và sửa dòng "Đang ở đâu".
+
+## Frontend
+
+Frontend chỉ để demo. AI viết phần lớn, tôi không cần tracing từng dòng React.
+Giữ đơn giản: refresh token hỏng → về trang đăng nhập; không xử lý nhiều tab.
+
+## Tài liệu
+
+Chỉ có 4 file: `README.md`, `ROADMAP.md`, `SKILLS.md`, `CLAUDE.md`. Không tạo thêm file tiến độ,
+nhật ký, thiết kế riêng. Ghi ngắn, không ghi lại mỗi câu "Ok".
+
+## An toàn
+
+- Không commit/push khi tôi chưa yêu cầu.
+- Không đưa secret vào code hay chat; dùng `.env.example`.
+- Test chạy trên database test riêng, không reset database dev.
