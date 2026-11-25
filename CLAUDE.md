@@ -9,7 +9,7 @@ Project học tập để đưa vào CV, mức **intern/fresher Backend**. Trao 
 
 ## Giới hạn mỗi lần thay đổi
 
-- Mỗi lần chỉ làm MỘT việc trong ROADMAP, tối đa ~50 dòng diff. Việc lớn hơn → chia nhỏ, hỏi trước.
+- Mỗi lần chỉ làm MỘT việc trong ROADMAP.
 - Trước khi code: nêu kế hoạch 3–5 dòng bằng lời đơn giản, chờ tôi đồng ý.
 - Không thêm thư viện, tính năng, abstraction, hay yêu cầu nghiệp vụ không có trong ROADMAP.
   Thấy cần thêm → đề xuất một dòng, không tự làm.
@@ -17,6 +17,9 @@ Project học tập để đưa vào CV, mức **intern/fresher Backend**. Trao 
 ## Mức độ code
 
 - Viết thẳng, dễ đọc: if/for rõ ràng hơn viết tắt khéo léo. Không generic phức tạp, decorator, pattern nâng cao.
+- Đơn giản nhưng không sơ sài: mỗi việc phải đúng như project thật làm ở mức cơ bản
+  (chuẩn hoá input như trim/lowercase email, giới hạn độ dài, field cơ bản người dùng cần, edge case hay gặp).
+  Thiếu những thứ này là lỗi, không phải "giữ đơn giản". Tính năng/nghiệp vụ lớn ngoài ROADMAP vẫn hỏi trước.
 - Không dùng ở project này: `SELECT ... FOR UPDATE/FOR SHARE`, isolation level, partial index,
   khóa ngoại ghép nhiều cột, CHECK constraint phức tạp, Web Locks/BroadcastChannel.
   Nếu thấy cần → dừng lại, giải thích lý do, để tôi quyết định.

@@ -1,4 +1,6 @@
 import express from "express";
+import { errorHandler } from "./middlewares/error-handler";
+import { authRouter } from "./modules/auth/auth.routes";
 
 export const app = express();
 
@@ -7,3 +9,8 @@ app.use(express.json());
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+app.use("/auth", authRouter);
+
+// Phải đứng sau mọi route để bắt lỗi từ chúng
+app.use(errorHandler);

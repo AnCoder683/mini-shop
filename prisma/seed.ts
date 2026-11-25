@@ -12,7 +12,7 @@ async function main() {
   await prisma.user.upsert({
     where: { email },
     update: {},
-    create: { email, passwordHash: await hashPassword(password), role: "ADMIN" },
+    create: { email, name: "Admin", passwordHash: await hashPassword(password), role: "ADMIN" },
   });
 
   const adminCount = await prisma.user.count({ where: { role: "ADMIN" } });

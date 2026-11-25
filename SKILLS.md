@@ -17,7 +17,7 @@ Lấy từ hồ sơ học của football-booking (11/2026). Cập nhật khi tô
 | Khái niệm | Ở project cũ | Học lại ở |
 |---|---|---|
 | Tự viết "kết quả mong đợi" trước khi để AI code, rồi tự kiểm chứng | Chưa xong (G0-05) | Mọi việc — mỗi việc trong ROADMAP có dòng "Mong đợi" |
-| `seed`; khi nào cần sửa SQL migration tay (generate vs migrate: đã xong) | Cần ôn (G1-07) | Mốc 0 |
+| `seed` (sửa SQL migration tay, generate vs migrate: đã xong) | Cần ôn (G1-07) | Mốc 0 |
 | Tự viết test HTTP (Supertest) | Bỏ học `auth.test.ts` và cấu hình DB test | Mốc 1 |
 | Refresh token cơ bản | Đã làm bản rất phức tạp, chưa tự giải thích được | Mốc 1 |
 | Thiết kế API + chọn mã lỗi (400/401/403/404/409) | Cần ôn (G1-06) | Mốc 2–3 |
@@ -40,4 +40,7 @@ khóa ngoại ghép, CHECK theo múi giờ, Web Locks/BroadcastChannel, refresh 
 - 2026-11-25 — Tách `app.ts`/`server.ts`: test import app có sẵn `listen(3000)` khi dev đang chạy → "báo lỗi cổng đã bị chiếm".
 - 2026-11-25 — `generate` vs `migrate`: "sửa schema chỉ chạy generate thì DB không đổi, vì generate chỉ tạo API để giao tiếp với DB; migrate mới tạo lệnh SQL và áp dụng lên DB."
 - 2026-11-25 — Seed dùng `create` thay `upsert`: "lần thứ 2 sẽ báo là trùng email" (chặn bởi unique index `User_email_key` trong DB → Prisma `P2002`).
+- 2026-11-25 — Lỗi trong middleware/controller: "khi có lỗi thì express tự động next(err)" (try/catch + bắt promise reject trong `router/lib/layer.js`; chỉ khi lỗi xảy ra lúc hàm đang chạy hoặc được `await`).
+- 2026-11-25 — Quên `await`: "đâu có nhảy vô nhánh catch và gọi next error phía sau hậu trường của express được và sẽ được đi luôn tới hết nhánh thành công" (client nhận 201 dù lỗi; promise reject không ai bắt → Node crash process).
+- 2026-11-25 — Sửa migration tay khi thêm cột NOT NULL: "A đã có dữ liệu nhưng không có name mà name lại yêu cầu not null; B không có dữ liệu nên thêm cột không bị vi phạm gì." (cách sửa: thêm cột cho phép NULL → UPDATE điền giá trị → SET NOT NULL)
 - 2026-11-25 — Thứ tự nạp env khi test: "vitest.config nạp `.env.test` trước → global-setup chạy `prisma migrate deploy` → prisma.config nạp `.env` nhưng `DATABASE_URL` đã có nên không bị ghi đè, chỉ thêm các biến mới."

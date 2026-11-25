@@ -16,6 +16,7 @@ enum Role {
 model User {
   id           Int      @id @default(autoincrement())
   email        String   @unique
+  name         String
   passwordHash String
   role         Role     @default(USER)
   createdAt    DateTime @default(now())

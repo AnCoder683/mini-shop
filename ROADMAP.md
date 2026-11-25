@@ -1,8 +1,11 @@
 # Roadmap — mini-shop
 
-**Đang ở đâu:** Xong Mốc 0 (0.1–0.4). Việc tiếp theo: 1.1 (đăng ký); nhớ nạp `.env` trong `server.ts` (hiện chỉ `prisma.config.ts` và `vitest.config.ts` nạp env, server sẽ tìm DB ở cổng 5432).
+**Đang ở đâu:** Xong 1.1 (đăng ký, `src/modules/auth/` chia routes → controller → service; response chuẩn hoá, xem Quy ước response; server nạp `.env` qua `--env-file` trong script `dev`/`start`). Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`. Việc tiếp theo: 1.2 (đăng nhập + token; nhớ lowercase email khi đăng nhập).
 
 Stack: Express + TypeScript, Prisma + PostgreSQL (Docker), Zod, Vitest + Supertest, React + Vite.
+
+Quy ước response (trừ `/health`): thành công `{ success: true, data, meta? }` (`meta` chỉ cho danh sách: total, page, pageSize);
+lỗi `{ success: false, code, message, errors? }` (`errors` chỉ cho lỗi validate). Lỗi nghiệp vụ: `throw new HttpError(status, code, message)`.
 
 Quy tắc: làm theo thứ tự. Mỗi việc có dòng **Mong đợi** — tôi tự viết (hoặc sửa) trước khi AI code,
 xong thì tự chạy thử xem có đúng không. Xong Mốc 5 là đủ đưa vào CV; Mốc 6–7 làm cho đẹp.
@@ -26,7 +29,7 @@ Mỗi mốc khoảng 3–5 buổi.
 **Tự kiểm tra:** `generate`, `migrate dev`, `seed` mỗi lệnh làm gì? Sửa `schema.prisma` mà chỉ chạy `generate` thì DB có đổi không?
 
 ## Mốc 1 — Đăng nhập
-- [ ] 1.1 Đăng ký (hash mật khẩu, email trùng → 409)
+- [x] 1.1 Đăng ký: email (trim + lowercase), name, password (8–72 ký tự, hash bcrypt); email trùng → 409
 - [ ] 1.2 Đăng nhập → access token (15 phút) + refresh token (7 ngày, lưu DB, gửi bằng cookie `httpOnly`)
 - [ ] 1.3 `POST /auth/refresh` → access token mới; `POST /auth/logout` → xoá refresh token trong DB
 - [ ] 1.4 Middleware `authenticate` + `authorize('ADMIN')`, `GET /me`
