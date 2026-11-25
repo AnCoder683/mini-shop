@@ -1,6 +1,6 @@
 # Roadmap — mini-shop
 
-**Đang ở đâu:** Xong Mốc 0 (0.1–0.4). Việc tiếp theo: 1.1 (đăng ký).
+**Đang ở đâu:** Xong Mốc 0 (0.1–0.4). Việc tiếp theo: 1.1 (đăng ký); nhớ nạp `.env` trong `server.ts` (hiện chỉ `prisma.config.ts` và `vitest.config.ts` nạp env, server sẽ tìm DB ở cổng 5432).
 
 Stack: Express + TypeScript, Prisma + PostgreSQL (Docker), Zod, Vitest + Supertest, React + Vite.
 
