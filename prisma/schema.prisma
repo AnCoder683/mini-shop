@@ -37,3 +37,19 @@ model RefreshToken {
 
   @@index([userId])
 }
+
+// Không xoá sản phẩm, chỉ ẩn (isActive = false): sau này đơn hàng cũ vẫn trỏ tới sản phẩm
+model Product {
+  id        Int      @id @default(autoincrement())
+  name      String
+  // Luôn lưu dạng viết hoa (Zod chuẩn hoá trước) → unique chặn được "abc-1" và "ABC-1"
+  sku       String   @unique
+  // Đơn vị: đồng. Int để cộng/nhân tiền chính xác, Float bị sai số kiểu 0.1 + 0.2
+  price     Int
+  stock     Int
+  imageUrl  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  // Prisma tự cập nhật thời điểm mỗi lần update
+  updatedAt DateTime @updatedAt
+}

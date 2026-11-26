@@ -1,6 +1,6 @@
 # Roadmap — mini-shop
 
-**Đang ở đâu:** Xong Mốc 1 (auth). Đăng ký/đăng nhập/refresh/logout ở `src/modules/auth/`; access JWT 15 phút trong body, refresh ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB chỉ lưu hash; `authenticate` (401) + `authorize(role)` (403) ở `src/middlewares/auth.ts`, chưa route nào dùng `authorize`; `GET /me` ở `src/modules/users/`; test HTTP ở `tests/auth.test.ts` (`beforeEach` xoá bảng trên DB test). Cần `JWT_ACCESS_SECRET` trong `.env`. Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`; khi có thêm file test chạm DB thì cân nhắc `fileParallelism: false`. Việc tiếp theo: Mốc 2 bắt đầu bằng 2.4 (tôi viết bảng API trước khi code). Cần chốt: ẩn sản phẩm bằng route nào (không dùng DELETE), có `GET /products/:id` không, admin có xem SP đã ẩn không, quy tắc name/sku/price/stock, query danh sách (page, pageSize tối đa, q, sort; giá trị sai → 400 hay mặc định).
+**Đang ở đâu:** Xong Mốc 1 (auth). Đăng ký/đăng nhập/refresh/logout ở `src/modules/auth/`; access JWT 15 phút trong body, refresh ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB chỉ lưu hash; `authenticate` (401) + `authorize(role)` (403) ở `src/middlewares/auth.ts`, chưa route nào dùng `authorize`; `GET /me` ở `src/modules/users/`; test HTTP ở `tests/auth.test.ts` (`beforeEach` xoá bảng trên DB test). Cần `JWT_ACCESS_SECRET` trong `.env`. Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`; khi có thêm file test chạm DB thì cân nhắc `fileParallelism: false`. Mốc 2: xong 2.4 (bảng API + quy tắc ở `README.md`) và 2.1: model `Product`, `POST /admin/products` + `PATCH /admin/products/:id` (ẩn = `isActive: false`) ở `src/modules/products/`, router admin dùng `authenticate` + `authorize("ADMIN")` cho cả router; `:id` parse bằng Zod trong controller; sku trùng → bắt `P2002` → 409 `SKU_TAKEN`. Chưa có test tự động cho products. Việc tiếp theo: 2.2 (`GET /products` + `GET /admin/products` + `GET /products/:id`; lưu ý Express 5 `req.query` chỉ đọc, không gán lại được như `req.body`).
 
 Stack: Express + TypeScript, Prisma + PostgreSQL (Docker), Zod, Vitest + Supertest, React + Vite.
 
@@ -38,10 +38,10 @@ Mỗi mốc khoảng 3–5 buổi.
 **Tự kiểm tra:** Vì sao lưu refresh token trong DB mà access token thì không? Logout xong, access token cũ còn dùng được không, tới khi nào?
 
 ## Mốc 2 — Sản phẩm
-- [ ] 2.1 Model `Product` (name, sku unique, price Int (đồng), stock Int, isActive). Admin tạo/sửa/ẩn
+- [x] 2.1 Model `Product` (name, sku unique, price Int (đồng), stock Int, isActive). Admin tạo/sửa/ẩn
 - [ ] 2.2 `GET /products`: chỉ sản phẩm active, phân trang, tìm theo tên, sắp xếp theo giá
 - [ ] 2.3 Index: chọn cột cần index cho 2.2, seed ~10.000 sản phẩm, so thời gian trước/sau
-- [ ] 2.4 Trước khi code, **tôi viết bảng API** (method, path, body, mã lỗi) cho mốc này
+- [x] 2.4 Trước khi code, **tôi viết bảng API** (method, path, body, mã lỗi) cho mốc này
 
 **Tự kiểm tra:** Vì sao giá lưu `Int` (đồng) thay vì `Float`? Cột nào bạn index, vì sao không index tất cả?
 

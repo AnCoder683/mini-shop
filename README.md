@@ -1,0 +1,57 @@
+# mini-shop
+
+Backend bán hàng nhỏ: Express + TypeScript, Prisma + PostgreSQL, Zod, Vitest + Supertest.
+
+## API
+
+Response (trừ `/health`): thành công `{ success: true, data, meta? }` (`meta` = `{ total, page, pageSize }`, chỉ cho danh sách);
+lỗi `{ success: false, code, message, errors? }`.
+
+Mã lỗi chung: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`.
+
+### Auth
+
+| Method | Path | Ai gọi | Thành công | Lỗi riêng |
+|---|---|---|---|---|
+| POST | `/auth/register` | ai cũng được | 201 | 409 `EMAIL_TAKEN` |
+| POST | `/auth/login` | ai cũng được | 200 + access token, cookie refresh | 401 `INVALID_CREDENTIALS` |
+| POST | `/auth/refresh` | có cookie refresh | 200 + access token mới | 401 `INVALID_REFRESH_TOKEN` |
+| POST | `/auth/logout` | có cookie refresh | 200 | — |
+| GET | `/me` | đã đăng nhập | 200 | 401 |
+
+### Sản phẩm
+
+| Method | Path | Ai gọi | Body / Query | Thành công | Lỗi |
+|---|---|---|---|---|---|
+| POST | `/admin/products` | ADMIN | `name, sku, price, stock, imageUrl?` | 201 + sản phẩm | 400, 401, 403, 409 `SKU_TAKEN` |
+| PATCH | `/admin/products/:id` | ADMIN | field nào gửi thì sửa field đó, thêm `isActive` | 200 + sản phẩm | 400, 401, 403, 404 `PRODUCT_NOT_FOUND`, 409 `SKU_TAKEN` |
+| GET | `/admin/products` | ADMIN | `page, pageSize, q, sort` | 200 + meta (cả SP đã ẩn, có `isActive`) | 400, 401, 403 |
+| GET | `/products` | ai cũng được | `page, pageSize, q, sort` | 200 + meta (chỉ SP active) | 400 |
+| GET | `/products/:id` | ai cũng được | — | 200 + sản phẩm | 400, 404 `PRODUCT_NOT_FOUND` (không có hoặc đã ẩn) |
+
+Ẩn/hiện sản phẩm: `PATCH /admin/products/:id` với `{ "isActive": false }` hoặc `true`. Không có DELETE vì đơn hàng cũ còn trỏ tới sản phẩm.
+
+**Field**
+
+| Field | Quy tắc |
+|---|---|
+| `name` | trim, 1–200 ký tự |
+| `sku` | trim + viết hoa, 1–50 ký tự, chỉ `A-Z 0-9 -`, unique (`abc-1` trùng `ABC-1`) |
+| `price` | số nguyên (đồng), 0 – 1.000.000.000 (cột `Int` Postgres tối đa ~2,1 tỷ) |
+| `stock` | số nguyên, 0 – 1.000.000 |
+| `imageUrl` | không bắt buộc, URL `http/https`, tối đa 500 ký tự, `null` = xoá ảnh |
+| `isActive` | chỉ sửa qua PATCH, tạo mới mặc định `true` |
+
+Số gửi dạng chuỗi (`"1000"`) hoặc số lẻ (`1.5`) → 400. PATCH body rỗng → 400. Field lạ bị bỏ qua.
+
+**Query danh sách**
+
+| Param | Mặc định | Hợp lệ |
+|---|---|---|
+| `page` | 1 | số nguyên ≥ 1 |
+| `pageSize` | 20 | số nguyên 1–100 |
+| `q` | không lọc | trim, tối đa 100 ký tự, tìm trong `name` không phân biệt hoa thường; rỗng = không lọc |
+| `sort` | mới nhất trước (`id` giảm dần) | `price_asc`, `price_desc` (khoá phụ `id` để phân trang ổn định) |
+
+Giá trị sai → 400 (không tự đổi về mặc định). `page` vượt quá số trang → 200 với `data: []`.
+`:id` không phải số nguyên dương → 400.
