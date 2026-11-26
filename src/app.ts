@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { errorHandler } from "./middlewares/error-handler";
 import { authRouter } from "./modules/auth/auth.routes";
+import { usersRouter } from "./modules/users/users.routes";
 
 export const app = express();
 
@@ -13,6 +14,7 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/auth", authRouter);
+app.use(usersRouter);
 
 // Phải đứng sau mọi route để bắt lỗi từ chúng
 app.use(errorHandler);

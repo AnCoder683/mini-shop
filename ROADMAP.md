@@ -1,6 +1,6 @@
 # Roadmap — mini-shop
 
-**Đang ở đâu:** Xong 1.3 (`POST /auth/refresh` đọc cookie qua `cookie-parser`, hash rồi tìm trong DB, hết hạn → xoá + 401, trả access token mới với role hiện tại; `POST /auth/logout` xoá dòng RT bằng `deleteMany` + `clearCookie` cùng options, luôn 200). Đăng nhập 1.2: access JWT 15 phút trong body, refresh ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB chỉ lưu hash; cần `JWT_ACCESS_SECRET` trong `.env`. Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`. Việc tiếp theo: 1.4 (middleware `authenticate` đọc header `Authorization: Bearer`, `authorize('ADMIN')`, `GET /me`).
+**Đang ở đâu:** Xong 1.4 (`src/middlewares/auth.ts`: `authenticate` đọc `Authorization: Bearer`, gán `req.user = { id, role }` (kiểu khai báo ở `src/types/express.d.ts`), lỗi → 401 `UNAUTHORIZED`; `authorize(role)` đặt sau authenticate, sai role → 403 `FORBIDDEN`, chưa route nào dùng, gắn vào route admin ở 2.1; `GET /me` ở `src/modules/users/`, đọc user từ DB). Auth 1.2–1.3: access JWT 15 phút trong body, refresh ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB chỉ lưu hash; cần `JWT_ACCESS_SECRET` trong `.env`. Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`. Việc tiếp theo: 1.5 (**bạn tự viết** test HTTP).
 
 Stack: Express + TypeScript, Prisma + PostgreSQL (Docker), Zod, Vitest + Supertest, React + Vite.
 
@@ -32,7 +32,7 @@ Mỗi mốc khoảng 3–5 buổi.
 - [x] 1.1 Đăng ký: email (trim + lowercase), name, password (8–72 ký tự, hash bcrypt); email trùng → 409
 - [x] 1.2 Đăng nhập → access token (15 phút) + refresh token (7 ngày, lưu DB, gửi bằng cookie `httpOnly`)
 - [x] 1.3 `POST /auth/refresh` → access token mới; `POST /auth/logout` → xoá refresh token trong DB
-- [ ] 1.4 Middleware `authenticate` + `authorize('ADMIN')`, `GET /me`
+- [x] 1.4 Middleware `authenticate` + `authorize('ADMIN')`, `GET /me`
 - [ ] 1.5 **Tôi tự viết** test HTTP: đăng ký thành công, email trùng 409, sai mật khẩu 401
 
 **Tự kiểm tra:** Vì sao lưu refresh token trong DB mà access token thì không? Logout xong, access token cũ còn dùng được không, tới khi nào?
