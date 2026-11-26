@@ -1,6 +1,6 @@
 # Roadmap — mini-shop
 
-**Đang ở đâu:** Xong 1.4 (`src/middlewares/auth.ts`: `authenticate` đọc `Authorization: Bearer`, gán `req.user = { id, role }` (kiểu khai báo ở `src/types/express.d.ts`), lỗi → 401 `UNAUTHORIZED`; `authorize(role)` đặt sau authenticate, sai role → 403 `FORBIDDEN`, chưa route nào dùng, gắn vào route admin ở 2.1; `GET /me` ở `src/modules/users/`, đọc user từ DB). Auth 1.2–1.3: access JWT 15 phút trong body, refresh ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB chỉ lưu hash; cần `JWT_ACCESS_SECRET` trong `.env`. Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`. Việc tiếp theo: 1.5 (**bạn tự viết** test HTTP).
+**Đang ở đâu:** Xong Mốc 1 (auth). Đăng ký/đăng nhập/refresh/logout ở `src/modules/auth/`; access JWT 15 phút trong body, refresh ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB chỉ lưu hash; `authenticate` (401) + `authorize(role)` (403) ở `src/middlewares/auth.ts`, chưa route nào dùng `authorize`; `GET /me` ở `src/modules/users/`; test HTTP ở `tests/auth.test.ts` (`beforeEach` xoá bảng trên DB test). Cần `JWT_ACCESS_SECRET` trong `.env`. Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`; khi có thêm file test chạm DB thì cân nhắc `fileParallelism: false`. Việc tiếp theo: Mốc 2 bắt đầu bằng 2.4 (tôi viết bảng API trước khi code). Cần chốt: ẩn sản phẩm bằng route nào (không dùng DELETE), có `GET /products/:id` không, admin có xem SP đã ẩn không, quy tắc name/sku/price/stock, query danh sách (page, pageSize tối đa, q, sort; giá trị sai → 400 hay mặc định).
 
 Stack: Express + TypeScript, Prisma + PostgreSQL (Docker), Zod, Vitest + Supertest, React + Vite.
 
@@ -33,7 +33,7 @@ Mỗi mốc khoảng 3–5 buổi.
 - [x] 1.2 Đăng nhập → access token (15 phút) + refresh token (7 ngày, lưu DB, gửi bằng cookie `httpOnly`)
 - [x] 1.3 `POST /auth/refresh` → access token mới; `POST /auth/logout` → xoá refresh token trong DB
 - [x] 1.4 Middleware `authenticate` + `authorize('ADMIN')`, `GET /me`
-- [ ] 1.5 **Tôi tự viết** test HTTP: đăng ký thành công, email trùng 409, sai mật khẩu 401
+- [x] 1.5 Test HTTP: đăng ký thành công, email trùng 409, sai mật khẩu 401. AI viết, **tôi review**: giải thích từng test bắt lỗi gì + cố ý làm hỏng code để thấy test đỏ
 
 **Tự kiểm tra:** Vì sao lưu refresh token trong DB mà access token thì không? Logout xong, access token cũ còn dùng được không, tới khi nào?
 
