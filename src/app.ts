@@ -3,6 +3,7 @@ import express from "express";
 import { errorHandler } from "./middlewares/error-handler";
 import { authRouter } from "./modules/auth/auth.routes";
 import { adminProductsRouter } from "./modules/products/products.admin.routes";
+import { productsRouter } from "./modules/products/products.routes";
 import { usersRouter } from "./modules/users/users.routes";
 
 export const app = express();
@@ -16,6 +17,7 @@ app.get("/health", (req, res) => {
 
 app.use("/auth", authRouter);
 app.use(usersRouter);
+app.use("/products", productsRouter);
 app.use("/admin/products", adminProductsRouter);
 
 // Phải đứng sau mọi route để bắt lỗi từ chúng

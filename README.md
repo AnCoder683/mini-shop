@@ -26,7 +26,7 @@ Mã lỗi chung: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`.
 | POST | `/admin/products` | ADMIN | `name, sku, price, stock, imageUrl?` | 201 + sản phẩm | 400, 401, 403, 409 `SKU_TAKEN` |
 | PATCH | `/admin/products/:id` | ADMIN | field nào gửi thì sửa field đó, thêm `isActive` | 200 + sản phẩm | 400, 401, 403, 404 `PRODUCT_NOT_FOUND`, 409 `SKU_TAKEN` |
 | GET | `/admin/products` | ADMIN | `page, pageSize, q, sort` | 200 + meta (cả SP đã ẩn, có `isActive`) | 400, 401, 403 |
-| GET | `/products` | ai cũng được | `page, pageSize, q, sort` | 200 + meta (chỉ SP active) | 400 |
+| GET | `/products` | ai cũng được | `page, pageSize, q, sort` | 200 + meta (chỉ SP active, field `id, name, sku, price, stock, imageUrl`) | 400 |
 | GET | `/products/:id` | ai cũng được | — | 200 + sản phẩm | 400, 404 `PRODUCT_NOT_FOUND` (không có hoặc đã ẩn) |
 
 Ẩn/hiện sản phẩm: `PATCH /admin/products/:id` với `{ "isActive": false }` hoặc `true`. Không có DELETE vì đơn hàng cũ còn trỏ tới sản phẩm.
@@ -48,9 +48,9 @@ Số gửi dạng chuỗi (`"1000"`) hoặc số lẻ (`1.5`) → 400. PATCH bod
 
 | Param | Mặc định | Hợp lệ |
 |---|---|---|
-| `page` | 1 | số nguyên ≥ 1 |
+| `page` | 1 | số nguyên 1 – 1.000.000 |
 | `pageSize` | 20 | số nguyên 1–100 |
-| `q` | không lọc | trim, tối đa 100 ký tự, tìm trong `name` không phân biệt hoa thường; rỗng = không lọc |
+| `q` | không lọc | trim, tối đa 100 ký tự, tìm trong `name` không phân biệt hoa thường; rỗng = không lọc; `%` `_` là ký tự thường |
 | `sort` | mới nhất trước (`id` giảm dần) | `price_asc`, `price_desc` (khoá phụ `id` để phân trang ổn định) |
 
 Giá trị sai → 400 (không tự đổi về mặc định). `page` vượt quá số trang → 200 với `data: []`.

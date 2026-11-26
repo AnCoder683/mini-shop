@@ -10,5 +10,6 @@ export const adminProductsRouter = Router();
 // Đứng trước validate: người lạ gửi body sai vẫn nhận 401, không được biết body đúng trông thế nào
 adminProductsRouter.use(authenticate, authorize("ADMIN"));
 
+adminProductsRouter.get("/", productsController.listAdminProducts);
 adminProductsRouter.post("/", validate(createProductSchema), productsController.createProduct);
 adminProductsRouter.patch("/:id", validate(updateProductSchema), productsController.updateProduct);
