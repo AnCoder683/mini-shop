@@ -1,6 +1,6 @@
 # Roadmap — mini-shop
 
-**Đang ở đâu:** Xong 1.2 (đăng nhập `POST /auth/login`: access token JWT 15 phút trong body; refresh token ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB bảng `RefreshToken` chỉ lưu hash SHA-256; helper ở `src/lib/token.ts`; cần `JWT_ACCESS_SECRET` trong `.env`). Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`. Việc tiếp theo: 1.3 (refresh + logout; cần `cookie-parser` để đọc cookie; refresh phải kiểm tra `expiresAt`).
+**Đang ở đâu:** Xong 1.3 (`POST /auth/refresh` đọc cookie qua `cookie-parser`, hash rồi tìm trong DB, hết hạn → xoá + 401, trả access token mới với role hiện tại; `POST /auth/logout` xoá dòng RT bằng `deleteMany` + `clearCookie` cùng options, luôn 200). Đăng nhập 1.2: access JWT 15 phút trong body, refresh ngẫu nhiên 7 ngày trong cookie `httpOnly` `path=/auth`, DB chỉ lưu hash; cần `JWT_ACCESS_SECRET` trong `.env`. Lưu ý: Prisma 7 `migrate dev` không tự `generate`, phải chạy thêm `npx prisma generate`. Việc tiếp theo: 1.4 (middleware `authenticate` đọc header `Authorization: Bearer`, `authorize('ADMIN')`, `GET /me`).
 
 Stack: Express + TypeScript, Prisma + PostgreSQL (Docker), Zod, Vitest + Supertest, React + Vite.
 
@@ -31,7 +31,7 @@ Mỗi mốc khoảng 3–5 buổi.
 ## Mốc 1 — Đăng nhập
 - [x] 1.1 Đăng ký: email (trim + lowercase), name, password (8–72 ký tự, hash bcrypt); email trùng → 409
 - [x] 1.2 Đăng nhập → access token (15 phút) + refresh token (7 ngày, lưu DB, gửi bằng cookie `httpOnly`)
-- [ ] 1.3 `POST /auth/refresh` → access token mới; `POST /auth/logout` → xoá refresh token trong DB
+- [x] 1.3 `POST /auth/refresh` → access token mới; `POST /auth/logout` → xoá refresh token trong DB
 - [ ] 1.4 Middleware `authenticate` + `authorize('ADMIN')`, `GET /me`
 - [ ] 1.5 **Tôi tự viết** test HTTP: đăng ký thành công, email trùng 409, sai mật khẩu 401
 

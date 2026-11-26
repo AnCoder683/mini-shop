@@ -51,3 +51,42 @@ export async function login(input: LoginInput) {
     user: { id: user.id, email: user.email, name: user.name, role: user.role },
   };
 }
+
+// Không có / không tìm thấy / hết hạn: cùng một lỗi, client chỉ cần biết "đăng nhập lại"
+function invalidRefreshToken() {
+  return new HttpError(401, "INVALID_REFRESH_TOKEN", "Refresh token is invalid or expired");
+}
+
+export async function refresh(refreshToken: string | undefined) {
+  if (!refreshToken) {
+    throw invalidRefreshToken();
+  }
+
+  // Hash token client gửi rồi tìm trong DB (DB chỉ có hash)
+  const tokenHash = hashToken(refreshToken);
+  const stored = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+  if (!stored) {
+    throw invalidRefreshToken();
+  }
+
+  // Cookie hết hạn thì trình duyệt tự bỏ, nhưng client khác (curl, app) vẫn gửi được → server phải tự kiểm tra
+  if (stored.expiresAt < new Date()) {
+    await prisma.refreshToken.delete({ where: { id: stored.id } });
+    throw invalidRefreshToken();
+  }
+
+  // Lấy role HIỆN TẠI trong DB: nếu admin vừa bị hạ quyền, access token mới sẽ phản ánh ngay
+  return { accessToken: signAccessToken(stored.user.id, stored.user.role) };
+}
+
+export async function logout(refreshToken: string | undefined) {
+  if (!refreshToken) {
+    return;
+  }
+  // deleteMany chứ không phải delete: không có dòng nào thì xoá 0 dòng, không ném lỗi
+  // → logout 2 lần vẫn thành công
+  await prisma.refreshToken.deleteMany({ where: { tokenHash: hashToken(refreshToken) } });
+}
