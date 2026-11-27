@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { errorHandler } from "./middlewares/error-handler";
 import { authRouter } from "./modules/auth/auth.routes";
+import { cartRouter } from "./modules/cart/cart.routes";
 import { adminProductsRouter } from "./modules/products/products.admin.routes";
 import { productsRouter } from "./modules/products/products.routes";
 import { usersRouter } from "./modules/users/users.routes";
@@ -19,6 +20,7 @@ app.use("/auth", authRouter);
 app.use(usersRouter);
 app.use("/products", productsRouter);
 app.use("/admin/products", adminProductsRouter);
+app.use("/cart", cartRouter);
 
 // Phải đứng sau mọi route để bắt lỗi từ chúng
 app.use(errorHandler);

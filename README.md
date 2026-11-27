@@ -55,3 +55,11 @@ Số gửi dạng chuỗi (`"1000"`) hoặc số lẻ (`1.5`) → 400. PATCH bod
 
 Giá trị sai → 400 (không tự đổi về mặc định). `page` vượt quá số trang → 200 với `data: []`.
 `:id` không phải số nguyên dương → 400.
+
+### Giỏ hàng
+
+| Method | Path | Ai gọi | Body | Thành công | Lỗi |
+|---|---|---|---|---|---|
+| POST | `/cart/items` | đã đăng nhập | `productId, quantity` | 200 + dòng giỏ (đã có thì cộng dồn `quantity`) | 400, 401 |
+
+`productId` số nguyên dương; `quantity` số nguyên 1–1.000 mỗi lần thêm. Giỏ luôn của user trong token, không nhận `userId` từ body.
