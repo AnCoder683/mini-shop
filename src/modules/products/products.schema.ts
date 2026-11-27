@@ -7,7 +7,7 @@ const MAX_STOCK = 1_000_000;
 // Giá trị trên URL (params, query) luôn là CHUỖI: "?page=2" cho ra "2", không phải 2.
 // Chỉ nhận số nguyên dương viết thường ("12"), không nhận "abc", "0", "-1", "1.5", "1e3", " 2".
 // Gửi lặp "?page=1&page=2" thì Express cho ra mảng → không phải chuỗi → cũng 400
-function positiveIntString(max: number) {
+export function positiveIntString(max: number) {
   return z
     .string()
     .regex(/^[1-9][0-9]*$/, "Must be a positive integer")

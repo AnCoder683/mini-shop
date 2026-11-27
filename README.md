@@ -60,6 +60,13 @@ Giá trị sai → 400 (không tự đổi về mặc định). `page` vượt q
 
 | Method | Path | Ai gọi | Body | Thành công | Lỗi |
 |---|---|---|---|---|---|
+| GET | `/cart` | đã đăng nhập | — | 200 + giỏ | 401 |
 | POST | `/cart/items` | đã đăng nhập | `productId, quantity` | 200 + dòng giỏ (đã có thì cộng dồn `quantity`) | 400, 401 |
+| PATCH | `/cart/items/:productId` | đã đăng nhập | `quantity` (gán, không cộng) | 200 + giỏ | 400, 401, 404 `CART_ITEM_NOT_FOUND` |
+| DELETE | `/cart/items/:productId` | đã đăng nhập | — | 200 + giỏ | 400, 401, 404 `CART_ITEM_NOT_FOUND` |
 
-`productId` số nguyên dương; `quantity` số nguyên 1–1.000 mỗi lần thêm. Giỏ luôn của user trong token, không nhận `userId` từ body.
+Giỏ = `{ items: [{ productId, name, price, imageUrl, isActive, quantity, lineTotal }], total }`, xếp theo thứ tự thêm vào.
+Giá là giá hiện tại của sản phẩm. Sản phẩm đã ẩn vẫn hiện (`isActive: false`) nhưng không tính vào `total`. Giỏ rỗng → `items: []`, `total: 0`.
+
+`productId` số nguyên dương; `quantity` số nguyên 1–1.000. Giỏ luôn của user trong token, không nhận `userId` từ URL/body:
+sản phẩm không có trong giỏ của mình (kể cả nằm trong giỏ người khác) → 404.
