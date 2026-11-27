@@ -52,4 +52,9 @@ model Product {
   createdAt DateTime @default(now())
   // Prisma tự cập nhật thời điểm mỗi lần update
   updatedAt DateTime @updatedAt
+
+  // GET /products?sort=price_asc|price_desc: ORDER BY price ... LIMIT → đọc index đã xếp sẵn rồi dừng,
+  // thay vì Seq Scan cả bảng + Sort. Không index isActive (~90% true, không loại được bao nhiêu dòng)
+  // và name (tìm kiểu ILIKE '%q%' không dùng được B-tree)
+  @@index([price])
 }

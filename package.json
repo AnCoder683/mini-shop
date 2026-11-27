@@ -6,7 +6,8 @@
     "dev": "tsx watch --env-file=.env src/server.ts",
     "build": "tsc",
     "start": "node --env-file=.env dist/server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:products": "tsx --env-file=.env prisma/seed-products.ts"
   },
   "author": "",
   "license": "ISC",
