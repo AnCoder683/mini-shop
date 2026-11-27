@@ -22,6 +22,7 @@ model User {
   createdAt    DateTime @default(now())
 
   refreshTokens RefreshToken[]
+  cartItems     CartItem[]
 }
 
 // Mỗi lần đăng nhập = 1 dòng (đăng nhập trên 2 máy = 2 dòng). Chỉ lưu hash, không lưu token gốc
@@ -53,8 +54,31 @@ model Product {
   // Prisma tự cập nhật thời điểm mỗi lần update
   updatedAt DateTime @updatedAt
 
+  cartItems CartItem[]
+
   // GET /products?sort=price_asc|price_desc: ORDER BY price ... LIMIT → đọc index đã xếp sẵn rồi dừng,
   // thay vì Seq Scan cả bảng + Sort. Không index isActive (~90% true, không loại được bao nhiêu dòng)
   // và name (tìm kiểu ILIKE '%q%' không dùng được B-tree)
   @@index([price])
+}
+
+// Giỏ hàng: mỗi dòng = 1 sản phẩm trong giỏ của 1 user, kèm số lượng.
+// Không có bảng Cart riêng: "giỏ của user X" = các dòng CartItem có userId = X
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  productId Int
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Xoá user thì xoá luôn giỏ của user đó
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Sản phẩm bình thường chỉ ẩn, không xoá; nếu có xoá thật thì món đó trong giỏ cũng vô nghĩa
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // Mỗi cặp (user, sản phẩm) chỉ 1 dòng: thêm lại cùng sản phẩm thì cộng quantity, không thêm dòng mới.
+  // Giữ id tự tăng như mọi bảng khác; unique lo việc chặn trùng.
+  // Index của unique này bắt đầu bằng userId → câu "lấy giỏ của user X" dùng được luôn, không cần @@index([userId])
+  @@unique([userId, productId])
 }
