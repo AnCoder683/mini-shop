@@ -23,7 +23,12 @@ Project học tập để đưa vào CV, mức **intern/fresher Backend**. Trao 
 - Không dùng ở project này: `SELECT ... FOR UPDATE/FOR SHARE`, isolation level, partial index,
   khóa ngoại ghép nhiều cột, CHECK constraint phức tạp, Web Locks/BroadcastChannel.
   Nếu thấy cần → dừng lại, giải thích lý do, để tôi quyết định.
-- Khái niệm mới: giải thích bằng ví dụ đời thường + một ví dụ lỗi cụ thể, rồi mới viết.
+- Khái niệm mới/khó: rà `SKILLS.md` trước. Đã biết → làm thẳng, không giảng lại.
+  Chưa biết → code trước, giảng sau, trên chính đoạn code đó:
+  1. Viết đoạn ngắn bản đơn giản (cách dễ nghĩ ra), chạy cho thấy trường hợp xấu thật (kết quả sai, log, DB).
+  2. Dừng lại giảng trên đoạn code vừa chạy: ví dụ đời thường, tracing từng bước vì sao sai.
+  3. Sửa thành bản đúng, chạy lại đúng bài thử đó để so sánh trước–sau.
+  Không giảng khái niệm trừu tượng trước khi có code/lỗi cụ thể để chỉ vào.
 - Mỗi lần giải thích: chỉ chỗ bắt đầu tracing (file:dòng hoặc lệnh), các bước đi theo luồng
   (file nào gọi file nào), và cách tự kiểm chứng (lệnh/`console.log` đặt ở đâu, thấy gì).
 - Khái niệm tôi đã biết/đang học: xem `SKILLS.md`.
