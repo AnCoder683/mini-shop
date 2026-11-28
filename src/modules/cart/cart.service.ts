@@ -1,6 +1,7 @@
 import { prisma } from "../../db";
 import { Prisma } from "../../generated/prisma/client";
 import { HttpError } from "../../lib/http-error";
+import { getActiveProduct } from "../products/products.service";
 import type { AddCartItemInput } from "./cart.schema";
 
 // P2025 = update/delete không tìm thấy dòng nào khớp where
@@ -13,6 +14,14 @@ function cartItemNotFoundError() {
   return new HttpError(404, "CART_ITEM_NOT_FOUND", "Product is not in your cart");
 }
 
+function insufficientStockError(stock: number) {
+  return new HttpError(409, "INSUFFICIENT_STOCK", `Only ${stock} left in stock`);
+}
+
+// Kiểm tra kho ở giỏ chỉ để BÁO SỚM cho user, không phải chặn thật:
+// đây là "đọc rồi mới ghi" → 2 request chen nhau vẫn có thể cho giỏ vượt kho một chút.
+// Chấp nhận được vì giỏ không giữ hàng; chặn thật khi đặt hàng (Mốc 4, transaction)
+
 // Mọi hàm nhận userId từ token (controller lấy req.user.id), KHÔNG từ URL/body:
 // client chỉ chọn sản phẩm nào, không chọn được giỏ của ai.
 // Một món trong giỏ = cặp (userId, productId), nhờ @@unique([userId, productId]) chỉ có tối đa 1 dòng
@@ -23,6 +32,24 @@ function cartItemNotFoundError() {
 // - 2 request cùng đọc quantity = 1 → cùng ghi 2 → mất một lần thêm (lost update)
 // upsert ở đây thành 1 câu SQL: INSERT ... ON CONFLICT ("userId","productId") DO UPDATE SET quantity = quantity + $n
 export async function addCartItem(userId: number, input: AddCartItemInput) {
+  // Không tồn tại hoặc đã ẩn → 404 PRODUCT_NOT_FOUND (trước đây không tồn tại → lỗi khoá ngoại P2003 → 500)
+  const product = await getActiveProduct(input.productId);
+
+  // Cần biết giỏ ĐANG có bao nhiêu để so tổng sau khi cộng với stock
+  const existing = await prisma.cartItem.findUnique({
+    where: { userId_productId: { userId, productId: input.productId } },
+    select: { quantity: true },
+  });
+  let currentQuantity = 0;
+  if (existing) {
+    currentQuantity = existing.quantity;
+  }
+  if (currentQuantity + input.quantity > product.stock) {
+    throw insufficientStockError(product.stock);
+  }
+
+  // Vẫn upsert + increment, KHÔNG ghi currentQuantity + input.quantity:
+  // con số đọc ở trên có thể đã cũ → ghi nó là quay lại lỗi lost update
   return prisma.cartItem.upsert({
     where: { userId_productId: { userId, productId: input.productId } },
     create: { userId, productId: input.productId, quantity: input.quantity },
@@ -72,6 +99,12 @@ export async function getCart(userId: number) {
 // Gọi update thẳng rồi bắt P2025, không "tìm trước rồi mới sửa":
 // giữa 2 bước món đó có thể bị xoá (vd ở tab khác) → update lỗi → 500
 export async function updateCartItem(userId: number, productId: number, quantity: number) {
+  // Sản phẩm đã ẩn → 404, không cho sửa số lượng (DELETE thì vẫn cho, để user dọn giỏ)
+  const product = await getActiveProduct(productId);
+  if (quantity > product.stock) {
+    throw insufficientStockError(product.stock);
+  }
+
   try {
     await prisma.cartItem.update({
       where: { userId_productId: { userId, productId } },

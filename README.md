@@ -61,8 +61,8 @@ Giá trị sai → 400 (không tự đổi về mặc định). `page` vượt q
 | Method | Path | Ai gọi | Body | Thành công | Lỗi |
 |---|---|---|---|---|---|
 | GET | `/cart` | đã đăng nhập | — | 200 + giỏ | 401 |
-| POST | `/cart/items` | đã đăng nhập | `productId, quantity` | 200 + dòng giỏ (đã có thì cộng dồn `quantity`) | 400, 401 |
-| PATCH | `/cart/items/:productId` | đã đăng nhập | `quantity` (gán, không cộng) | 200 + giỏ | 400, 401, 404 `CART_ITEM_NOT_FOUND` |
+| POST | `/cart/items` | đã đăng nhập | `productId, quantity` | 200 + dòng giỏ (đã có thì cộng dồn `quantity`) | 400, 401, 404 `PRODUCT_NOT_FOUND`, 409 `INSUFFICIENT_STOCK` |
+| PATCH | `/cart/items/:productId` | đã đăng nhập | `quantity` (gán, không cộng) | 200 + giỏ | 400, 401, 404 `PRODUCT_NOT_FOUND` / `CART_ITEM_NOT_FOUND`, 409 `INSUFFICIENT_STOCK` |
 | DELETE | `/cart/items/:productId` | đã đăng nhập | — | 200 + giỏ | 400, 401, 404 `CART_ITEM_NOT_FOUND` |
 
 Giỏ = `{ items: [{ productId, name, price, imageUrl, isActive, quantity, lineTotal }], total }`, xếp theo thứ tự thêm vào.
@@ -70,3 +70,7 @@ Giá là giá hiện tại của sản phẩm. Sản phẩm đã ẩn vẫn hi�
 
 `productId` số nguyên dương; `quantity` số nguyên 1–1.000. Giỏ luôn của user trong token, không nhận `userId` từ URL/body:
 sản phẩm không có trong giỏ của mình (kể cả nằm trong giỏ người khác) → 404.
+
+- Sản phẩm không tồn tại hoặc đã ẩn → 404 `PRODUCT_NOT_FOUND` khi thêm/sửa; DELETE vẫn luôn xoá được.
+- Vượt kho → 409 `INSUFFICIENT_STOCK` (`"Only N left in stock"`): POST so `đang có trong giỏ + thêm` với `stock`, PATCH so `quantity` mới.
+  Chỉ để báo sớm, giỏ không giữ hàng; kiểm tra kho thật khi đặt hàng.
