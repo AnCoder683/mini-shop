@@ -74,3 +74,14 @@ sản phẩm không có trong giỏ của mình (kể cả nằm trong giỏ ng�
 - Sản phẩm không tồn tại hoặc đã ẩn → 404 `PRODUCT_NOT_FOUND` khi thêm/sửa; DELETE vẫn luôn xoá được.
 - Vượt kho → 409 `INSUFFICIENT_STOCK` (`"Only N left in stock"`): POST so `đang có trong giỏ + thêm` với `stock`, PATCH so `quantity` mới.
   Chỉ để báo sớm, giỏ không giữ hàng; kiểm tra kho thật khi đặt hàng.
+
+### Đơn hàng
+
+| Method | Path | Ai gọi | Body | Thành công | Lỗi |
+|---|---|---|---|---|---|
+| POST | `/orders` | đã đăng nhập | — | 201 + đơn | 400 `CART_EMPTY`, 401, 409 `PRODUCT_UNAVAILABLE` |
+
+Đơn tạo từ giỏ của user trong token: tạo `Order` + `OrderItem` → trừ kho → xoá giỏ. Client không gửi gì;
+tên và giá chép từ sản phẩm lúc đặt (snapshot), `total` do server cộng. Giỏ có món đã ẩn → 409, không tạo đơn.
+
+Đơn = `{ id, status, total, createdAt, items: [{ productId, name, price, quantity }] }`, `status` mới tạo là `PENDING`.
