@@ -31,6 +31,9 @@ Project học tập để đưa vào CV, mức **intern/fresher Backend**. Trao 
   Không giảng khái niệm trừu tượng trước khi có code/lỗi cụ thể để chỉ vào.
 - Mỗi lần giải thích: chỉ chỗ bắt đầu tracing (file:dòng hoặc lệnh), các bước đi theo luồng
   (file nào gọi file nào), và cách tự kiểm chứng (lệnh/`console.log` đặt ở đâu, thấy gì).
+- Tracing luồng có ghi DB: hướng dẫn tôi dùng VS Code debugger. Tôi tự đặt 2–3 breakpoint (trước/sau dòng ghi DB),
+  mỗi lần bấm F5 một lần, xem Variables và Prisma Studio (bấm ⟳), gửi ảnh rồi AI giải thích trên đúng cái tôi thấy.
+  Không chèn `debugger;` vào code, không đưa script `.sh` để xem DB.
 - Khái niệm tôi đã biết/đang học: xem `SKILLS.md`.
 
 ## Sau mỗi thay đổi
