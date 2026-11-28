@@ -23,6 +23,7 @@ model User {
 
   refreshTokens RefreshToken[]
   cartItems     CartItem[]
+  orders        Order[]
 }
 
 // Mỗi lần đăng nhập = 1 dòng (đăng nhập trên 2 máy = 2 dòng). Chỉ lưu hash, không lưu token gốc
@@ -54,7 +55,8 @@ model Product {
   // Prisma tự cập nhật thời điểm mỗi lần update
   updatedAt DateTime @updatedAt
 
-  cartItems CartItem[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
 
   // GET /products?sort=price_asc|price_desc: ORDER BY price ... LIMIT → đọc index đã xếp sẵn rồi dừng,
   // thay vì Seq Scan cả bảng + Sort. Không index isActive (~90% true, không loại được bao nhiêu dòng)
@@ -81,4 +83,44 @@ model CartItem {
   // Giữ id tự tăng như mọi bảng khác; unique lo việc chặn trùng.
   // Index của unique này bắt đầu bằng userId → câu "lấy giỏ của user X" dùng được luôn, không cần @@index([userId])
   @@unique([userId, productId])
+}
+
+// Enum thay vì String: DB chặn luôn giá trị lạ (vd 'DONEE'), không chỉ dựa vào code
+// Luồng: PENDING → SHIPPING → DONE, hoặc PENDING → CANCELLED
+enum OrderStatus {
+  PENDING
+  SHIPPING
+  DONE
+  CANCELLED
+}
+
+model Order {
+  id        Int         @id @default(autoincrement())
+  userId    Int
+  status    OrderStatus @default(PENDING)
+  // Đơn vị: đồng. Lưu sẵn vì sau khi đặt không bao giờ đổi (giá đã chép vào OrderItem);
+  // giỏ thì không lưu vì giá sống. Phải = tổng price × quantity của các OrderItem, không lấy từ client
+  total     Int
+  createdAt DateTime    @default(now())
+  // Lần sửa cuối (vd đổi status), không phải lịch sử từng lần đổi
+  updatedAt DateTime    @updatedAt
+
+  // Restrict: user đã có đơn thì DB không cho xoá, vì đơn là bằng chứng mua hàng
+  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items OrderItem[]
+}
+
+// Snapshot lúc đặt hàng: name và price CHÉP từ Product, sau đó Product đổi thế nào đơn cũng giữ nguyên
+model OrderItem {
+  id        Int    @id @default(autoincrement())
+  orderId   Int
+  productId Int
+  name      String
+  price     Int
+  quantity  Int
+
+  // Cascade: OrderItem là một phần của đơn, đơn mất thì nó vô nghĩa
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Restrict: sản phẩm đã có trong đơn thì không xoá được, muốn ngừng bán thì ẩn (isActive = false)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 }
