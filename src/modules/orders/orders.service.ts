@@ -63,12 +63,17 @@ export async function createOrder(userId: number) {
       select: orderSelect,
     });
 
-    // Bước 2: trừ kho từng món
+    // Bước 2: trừ kho từng món. Điều kiện "còn đủ hàng" nằm NGAY TRONG câu UPDATE
+    // (WHERE id = ? AND stock >= quantity), không đọc stock ra rồi so trong code.
     for (const item of items) {
-      await tx.product.update({
-        where: { id: item.productId },
+      const result = await tx.product.updateMany({
+        where: { id: item.productId, stock: { gte: item.quantity } },
         data: { stock: { decrement: item.quantity } },
       });
+      // count = số dòng đã được sửa. 0 nghĩa là kho không đủ → throw → rollback cả đơn vừa tạo
+      if (result.count === 0) {
+        throw new HttpError(409, "INSUFFICIENT_STOCK", `Not enough stock for "${item.name}"`);
+      }
     }
 
     // Bước 3: xoá giỏ
