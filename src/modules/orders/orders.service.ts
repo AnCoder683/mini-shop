@@ -16,8 +16,8 @@ const orderSelect = {
 // Đặt hàng từ giỏ của user (userId từ token). Client không gửi gì: món, số lượng lấy từ giỏ,
 // tên + giá lấy từ Product, total tự cộng → không tin price/total client gửi lên.
 //
-// 4.2: CHƯA có transaction. Mỗi câu prisma bên dưới tự commit ngay khi chạy xong,
-// nên nếu lỗi giữa chừng thì những câu đã chạy trước đó vẫn nằm lại trong DB.
+// 4.3: phần đọc/kiểm tra giỏ chạy ngoài transaction (chỉ đọc). Phần ghi (tạo đơn, trừ kho, xoá giỏ)
+// bọc trong prisma.$transaction → lỗi giữa chừng thì không có gì được lưu.
 export async function createOrder(userId: number) {
   const cartRows = await prisma.cartItem.findMany({
     where: { userId },
@@ -41,7 +41,7 @@ export async function createOrder(userId: number) {
   }
 
   // Snapshot: chép tên + giá HIỆN TẠI của Product vào OrderItem; total cộng từ chính các dòng này
-  const items = [];
+  const items: { productId: number; name: string; price: number; quantity: number }[] = [];
   let total = 0;
   for (const row of cartRows) {
     items.push({
@@ -53,22 +53,29 @@ export async function createOrder(userId: number) {
     total += row.product.price * row.quantity;
   }
 
-  // Bước 1: tạo đơn + các OrderItem (1 lệnh create lồng nhau)
-  const order = await prisma.order.create({
-    data: { userId, total, items: { create: items } },
-    select: orderSelect,
-  });
-
-  // Bước 2: trừ kho từng món
-  for (const item of items) {
-    await prisma.product.update({
-      where: { id: item.productId },
-      data: { stock: { decrement: item.quantity } },
+  // 3 bước ghi nằm chung 1 transaction: chỉ COMMIT khi hàm bên trong chạy xong,
+  // hễ có throw ở bất kỳ đâu bên trong → ROLLBACK, DB như chưa chạy gì.
+  // Bên trong phải dùng `tx`, không dùng `prisma` (dùng `prisma` là chạy ngoài transaction, tự commit ngay).
+  const order = await prisma.$transaction(async (tx) => {
+    // Bước 1: tạo đơn + các OrderItem (1 lệnh create lồng nhau)
+    const createdOrder = await tx.order.create({
+      data: { userId, total, items: { create: items } },
+      select: orderSelect,
     });
-  }
 
-  // Bước 3: xoá giỏ
-  await prisma.cartItem.deleteMany({ where: { userId } });
+    // Bước 2: trừ kho từng món
+    for (const item of items) {
+      await tx.product.update({
+        where: { id: item.productId },
+        data: { stock: { decrement: item.quantity } },
+      });
+    }
+
+    // Bước 3: xoá giỏ
+    await tx.cartItem.deleteMany({ where: { userId } });
+
+    return createdOrder;
+  });
 
   return order;
 }
