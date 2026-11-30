@@ -5,8 +5,12 @@ import { prisma } from "../src/db";
 
 // Chạy trên DB test (.env.test, global-setup chặn nếu tên DB không kết thúc bằng _test)
 // Xoá sạch trước MỖI test: test nào cũng bắt đầu từ DB rỗng, không phụ thuộc test chạy trước.
-// Xoá RefreshToken trước User cho rõ thứ tự (dù đã có onDelete: Cascade)
+// Xoá theo thứ tự khoá ngoại: bảng "con" trước bảng "cha".
+// Order→User là Restrict nên còn đơn (do orders.test để lại) thì không xoá được User
 beforeEach(async () => {
+  await prisma.orderItem.deleteMany();
+  await prisma.order.deleteMany();
+  await prisma.cartItem.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.user.deleteMany();
 });

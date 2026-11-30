@@ -7,5 +7,8 @@ process.loadEnvFile(".env.test");
 export default defineConfig({
   test: {
     globalSetup: "./tests/global-setup.ts",
+    // Các file test dùng chung 1 DB test và đều xoá bảng trong beforeEach
+    // → chạy lần lượt từng file, không để file này xoá dữ liệu file kia đang dùng
+    fileParallelism: false,
   },
 });
