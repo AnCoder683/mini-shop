@@ -1,0 +1,15 @@
+import { z } from "zod";
+import { positiveIntString } from "../products/products.schema";
+
+// Giới hạn 2.147.483.647 vì id là cột Int: "/orders/99999999999" phải là 400, không phải 500
+export const orderIdParamsSchema = z.object({
+  id: positiveIntString(2_147_483_647),
+});
+
+// Không gửi thì dùng mặc định; gửi SAI ("?page=abc") thì 400, giống danh sách sản phẩm
+export const listMyOrdersQuerySchema = z.object({
+  page: positiveIntString(1_000_000).default(1),
+  pageSize: positiveIntString(100).default(20),
+});
+
+export type ListMyOrdersQuery = z.infer<typeof listMyOrdersQuerySchema>;

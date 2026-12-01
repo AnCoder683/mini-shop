@@ -1,5 +1,6 @@
 import { prisma } from "../../db";
 import { HttpError } from "../../lib/http-error";
+import type { ListMyOrdersQuery } from "./orders.schema";
 
 // Field của đơn trả về cho client
 const orderSelect = {
@@ -82,5 +83,41 @@ export async function createOrder(userId: number) {
     return createdOrder;
   });
 
+  return order;
+}
+
+// Đơn của tôi: chỉ lọc theo userId từ token → không bao giờ thấy đơn người khác.
+// Mới nhất trước; id làm khoá phụ khi trùng createdAt → sang trang 2 không lặp/sót đơn
+export async function listMyOrders(userId: number, query: ListMyOrdersQuery) {
+  const where = { userId };
+  const skip = (query.page - 1) * query.pageSize;
+  const take = query.pageSize;
+
+  // count dùng cùng where nhưng không skip/take: total là tổng số đơn của user, không phải số đơn trang này
+  const [total, items] = await Promise.all([
+    prisma.order.count({ where }),
+    prisma.order.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip,
+      take,
+      select: orderSelect,
+    }),
+  ]);
+
+  return { items, total };
+}
+
+// Xem 1 đơn: tìm theo CẢ id lẫn userId (findFirst, vì cặp này không phải unique trong schema).
+// Đơn không tồn tại và đơn của người khác đều ra null → cùng một 404:
+// người dùng không đoán được id nào là đơn có thật của người khác
+export async function getMyOrder(userId: number, orderId: number) {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, userId },
+    select: orderSelect,
+  });
+  if (!order) {
+    throw new HttpError(404, "ORDER_NOT_FOUND", "Order not found");
+  }
   return order;
 }
