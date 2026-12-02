@@ -13,3 +13,15 @@ export const listMyOrdersQuerySchema = z.object({
 });
 
 export type ListMyOrdersQuery = z.infer<typeof listMyOrdersQuerySchema>;
+
+// Admin xem tất cả đơn: thêm lọc theo status (không gửi = mọi status; gửi sai → 400)
+export const listAllOrdersQuerySchema = listMyOrdersQuerySchema.extend({
+  status: z.enum(["PENDING", "SHIPPING", "DONE", "CANCELLED"]).optional(),
+});
+
+export type ListAllOrdersQuery = z.infer<typeof listAllOrdersQuerySchema>;
+
+// Admin đổi status: chỉ nhận đúng 4 giá trị của enum. Đi đúng thứ tự hay không là việc của service (409)
+export const updateOrderStatusSchema = z.object({
+  status: z.enum(["PENDING", "SHIPPING", "DONE", "CANCELLED"]),
+});

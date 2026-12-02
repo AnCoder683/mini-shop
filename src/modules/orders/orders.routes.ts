@@ -11,3 +11,4 @@ ordersRouter.post("/", ordersController.createOrder);
 // để /:id trước thì "/orders/me" bị hiểu là id = "me" → 400
 ordersRouter.get("/me", ordersController.listMyOrders);
 ordersRouter.get("/:id", ordersController.getMyOrder);
+ordersRouter.post("/:id/cancel", ordersController.cancelMyOrder);
