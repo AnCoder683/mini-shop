@@ -1,21 +1,44 @@
-import { useState } from "react";
-import { api, type User } from "./api";
+import { useEffect, useState } from "react";
+import { api, refreshAccessToken, setAccessToken, setOnSessionExpired, type User } from "./api";
+import { AdminOrdersPage } from "./pages/AdminOrdersPage";
+import { AdminProductsPage } from "./pages/AdminProductsPage";
 import { AuthPage } from "./pages/AuthPage";
 import { CartPage } from "./pages/CartPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { ProductsPage } from "./pages/ProductsPage";
 
-type Page = "products" | "cart" | "orders";
+type Page = "products" | "cart" | "orders" | "admin-products" | "admin-orders";
 
-// Access token chỉ giữ trong state (bộ nhớ): tải lại trang là mất, phải đăng nhập lại.
-// Tự gọi /auth/refresh để giữ đăng nhập làm ở 6.3
+// Access token nằm trong api.ts (bộ nhớ). App chỉ giữ user đang đăng nhập.
 export function App() {
-  const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [page, setPage] = useState<Page>("products");
+  // Lúc mới mở trang: đang thử lấy lại đăng nhập bằng cookie refresh, chưa biết có đăng nhập không
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    // api() gọi hàm này khi refresh hỏng → về trang đăng nhập
+    setOnSessionExpired(() => setUser(null));
+
+    // F5: access token trong bộ nhớ đã mất, nhưng cookie refresh (7 ngày) vẫn còn
+    // → đổi lấy access token mới, rồi GET /me để biết user là ai
+    async function restoreSession() {
+      const refreshed = await refreshAccessToken();
+      if (refreshed) {
+        try {
+          const res = await api<User>("/me");
+          setUser(res.data);
+        } catch {
+          setAccessToken(null);
+        }
+      }
+      setCheckingSession(false);
+    }
+    restoreSession();
+  }, []);
 
   function handleLoggedIn(accessToken: string, loggedInUser: User) {
-    setToken(accessToken);
+    setAccessToken(accessToken);
     setUser(loggedInUser);
     setPage("products");
   }
@@ -27,11 +50,15 @@ export function App() {
     } catch {
       // bỏ qua
     }
-    setToken(null);
+    setAccessToken(null);
     setUser(null);
   }
 
-  if (!token || !user) {
+  if (checkingSession) {
+    return <p className="container">Đang tải...</p>;
+  }
+
+  if (!user) {
     return <AuthPage onLoggedIn={handleLoggedIn} />;
   }
 
@@ -49,6 +76,23 @@ export function App() {
           <button className={page === "orders" ? "tab active" : "tab"} onClick={() => setPage("orders")}>
             Đơn của tôi
           </button>
+          {/* Chỉ ẩn nút cho đẹp; chặn thật là authorize("ADMIN") ở backend (403) */}
+          {user.role === "ADMIN" && (
+            <>
+              <button
+                className={page === "admin-products" ? "tab active" : "tab"}
+                onClick={() => setPage("admin-products")}
+              >
+                QL sản phẩm
+              </button>
+              <button
+                className={page === "admin-orders" ? "tab active" : "tab"}
+                onClick={() => setPage("admin-orders")}
+              >
+                QL đơn hàng
+              </button>
+            </>
+          )}
         </nav>
         <span className="user">
           {user.name} ({user.email})
@@ -57,9 +101,11 @@ export function App() {
       </header>
 
       <main>
-        {page === "products" && <ProductsPage token={token} />}
-        {page === "cart" && <CartPage token={token} onOrdered={() => setPage("orders")} />}
-        {page === "orders" && <OrdersPage token={token} />}
+        {page === "products" && <ProductsPage />}
+        {page === "cart" && <CartPage onOrdered={() => setPage("orders")} />}
+        {page === "orders" && <OrdersPage />}
+        {page === "admin-products" && user.role === "ADMIN" && <AdminProductsPage />}
+        {page === "admin-orders" && user.role === "ADMIN" && <AdminOrdersPage />}
       </main>
     </div>
   );

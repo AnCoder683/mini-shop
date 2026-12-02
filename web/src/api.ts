@@ -11,26 +11,76 @@ export class ApiError extends Error {
   }
 }
 
+// ---------- Access token ----------
+// Giữ trong biến của module (bộ nhớ), không lưu localStorage: tải lại trang là mất,
+// lúc đó App gọi refreshAccessToken() để lấy lại bằng cookie refresh (httpOnly, JS không đọc được).
+let accessToken: string | null = null;
+// App đăng ký hàm này: refresh hỏng → xoá đăng nhập, về trang đăng nhập
+let onSessionExpired: () => void = () => {};
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+export function setOnSessionExpired(handler: () => void) {
+  onSessionExpired = handler;
+}
+
+// Đổi cookie refresh lấy access token mới. Cookie path=/auth nên trình duyệt tự gửi kèm;
+// cùng origin (qua proxy Vite) nên không cần credentials: "include".
+// Trả về true/false, không ném lỗi: người gọi tự quyết định làm gì khi hỏng
+export async function refreshAccessToken() {
+  try {
+    const res = await fetch("/auth/refresh", { method: "POST" });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      return false;
+    }
+    accessToken = json.data.accessToken;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type ApiOptions = {
   method?: string;
   body?: unknown;
-  token?: string | null;
 };
 
-export async function api<T>(path: string, options: ApiOptions = {}): Promise<{ data: T; meta?: PageMeta }> {
+function sendRequest(path: string, options: ApiOptions) {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  if (options.token) {
-    headers["Authorization"] = `Bearer ${options.token}`;
+  if (accessToken) {
+    headers["Authorization"] = `Bearer ${accessToken}`;
   }
-
-  const res = await fetch(path, {
+  return fetch(path, {
     method: options.method ?? "GET",
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
+}
+
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<{ data: T; meta?: PageMeta }> {
+  const hadToken = accessToken !== null;
+  let res = await sendRequest(path, options);
+
+  // 6.3: access token hết hạn → 401. Đổi token mới đúng MỘT lần rồi gửi lại đúng request đó MỘT lần.
+  // Không áp cho /auth/... (đăng nhập sai mật khẩu cũng là 401, không phải hết hạn).
+  // Gửi lại vẫn 401 hoặc refresh hỏng → hết phiên, về trang đăng nhập (không lặp vô hạn)
+  if (res.status === 401 && hadToken && !path.startsWith("/auth/")) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await sendRequest(path, options);
+    }
+    if (!refreshed || res.status === 401) {
+      accessToken = null;
+      onSessionExpired();
+      throw new ApiError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
+    }
+  }
 
   const json = await res.json().catch(() => null);
   if (!json || !json.success) {
@@ -92,3 +142,9 @@ export type Order = {
   createdAt: string;
   items: { productId: number; name: string; price: number; quantity: number }[];
 };
+
+// Admin xem sản phẩm: thêm isActive (gồm cả SP đã ẩn)
+export type AdminProduct = Product & { isActive: boolean };
+
+// Admin xem đơn: thêm người đặt
+export type AdminOrder = Order & { user: { id: number; email: string; name: string } };

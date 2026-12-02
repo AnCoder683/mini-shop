@@ -38,3 +38,7 @@ tr.inactive td { color: #999; }
 .status-SHIPPING { background: #dbeafe; }
 .status-DONE { background: #dcfce7; }
 .status-CANCELLED { background: #eee; color: #777; }
+.admin-form { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 2fr auto; gap: 8px; margin-bottom: 12px; }
+.qty.wide { width: 110px; }
+.actions { display: flex; gap: 4px; }
+select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }

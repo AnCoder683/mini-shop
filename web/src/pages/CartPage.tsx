@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage, formatPrice, type Cart } from "../api";
 
-type Props = { token: string; onOrdered: () => void };
+type Props = { onOrdered: () => void };
 
-export function CartPage({ token, onOrdered }: Props) {
+export function CartPage({ onOrdered }: Props) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function loadCart() {
     try {
-      const res = await api<Cart>("/cart", { token });
+      const res = await api<Cart>("/cart");
       setCart(res.data);
     } catch (err) {
       setError(errorMessage(err));
@@ -30,7 +30,7 @@ export function CartPage({ token, onOrdered }: Props) {
     }
     setError("");
     try {
-      const res = await api<Cart>(`/cart/items/${productId}`, { method: "PATCH", token, body: { quantity } });
+      const res = await api<Cart>(`/cart/items/${productId}`, { method: "PATCH", body: { quantity } });
       setCart(res.data);
       return true;
     } catch (err) {
@@ -42,7 +42,7 @@ export function CartPage({ token, onOrdered }: Props) {
   async function removeItem(productId: number) {
     setError("");
     try {
-      const res = await api<Cart>(`/cart/items/${productId}`, { method: "DELETE", token });
+      const res = await api<Cart>(`/cart/items/${productId}`, { method: "DELETE" });
       setCart(res.data);
     } catch (err) {
       setError(errorMessage(err));
@@ -53,7 +53,7 @@ export function CartPage({ token, onOrdered }: Props) {
     setError("");
     setLoading(true);
     try {
-      await api("/orders", { method: "POST", token });
+      await api("/orders", { method: "POST" });
       onOrdered();
     } catch (err) {
       // 409 hết hàng / sản phẩm đã ẩn: giỏ vẫn còn nguyên, tải lại để thấy số mới

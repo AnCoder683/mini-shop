@@ -3,7 +3,7 @@ import { api, errorMessage, formatPrice, type PageMeta, type Product } from "../
 
 const PAGE_SIZE = 12;
 
-export function ProductsPage({ token }: { token: string }) {
+export function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [searchInput, setSearchInput] = useState("");
@@ -36,7 +36,7 @@ export function ProductsPage({ token }: { token: string }) {
     setError("");
     setNotice("");
     try {
-      await api("/cart/items", { method: "POST", token, body: { productId: product.id, quantity: 1 } });
+      await api("/cart/items", { method: "POST", body: { productId: product.id, quantity: 1 } });
       setNotice(`Đã thêm "${product.name}" vào giỏ`);
     } catch (err) {
       setError(errorMessage(err));

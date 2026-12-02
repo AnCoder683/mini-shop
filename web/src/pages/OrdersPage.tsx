@@ -10,7 +10,7 @@ const statusLabel: Record<Order["status"], string> = {
   CANCELLED: "Đã huỷ",
 };
 
-export function OrdersPage({ token }: { token: string }) {
+export function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [page, setPage] = useState(1);
@@ -18,7 +18,7 @@ export function OrdersPage({ token }: { token: string }) {
 
   async function loadOrders(pageToLoad: number) {
     try {
-      const res = await api<Order[]>(`/orders/me?page=${pageToLoad}&pageSize=${PAGE_SIZE}`, { token });
+      const res = await api<Order[]>(`/orders/me?page=${pageToLoad}&pageSize=${PAGE_SIZE}`);
       setOrders(res.data);
       setMeta(res.meta ?? null);
     } catch (err) {
@@ -36,7 +36,7 @@ export function OrdersPage({ token }: { token: string }) {
     }
     setError("");
     try {
-      const res = await api<Order>(`/orders/${orderId}/cancel`, { method: "POST", token });
+      const res = await api<Order>(`/orders/${orderId}/cancel`, { method: "POST" });
       // Thay đúng đơn vừa huỷ bằng bản mới backend trả về
       setOrders(orders.map((order) => (order.id === orderId ? res.data : order)));
     } catch (err) {
