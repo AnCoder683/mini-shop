@@ -120,3 +120,90 @@ describe("POST /orders", () => {
     expect(await prisma.cartItem.count()).toBe(1);
   });
 });
+
+// Đặt 1 đơn PENDING qua API thật (giỏ → POST /orders) để kho bị trừ đúng như khi khách đặt
+async function placeOrder(userId: number, token: string, productId: number, quantity: number) {
+  await prisma.cartItem.create({ data: { userId, productId, quantity } });
+  const res = await request(app).post("/orders").set("Authorization", `Bearer ${token}`).expect(201);
+  return res.body.data.id as number;
+}
+
+async function getStock(productId: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id: productId } });
+  return product.stock;
+}
+
+describe("GET /orders/:id and POST /orders/:id/cancel (5.4)", () => {
+  // 5.1: tìm theo CẢ id lẫn userId → đơn người khác và đơn không tồn tại cùng một 404,
+  // A không đoán được id nào là đơn có thật của B
+  it("returns the same 404 for another user's order and a missing order", async () => {
+    const alice = await registerAndLogin("alice@test.com");
+    const bob = await registerAndLogin("bob@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    const bobOrderId = await placeOrder(bob.userId, bob.token, tea.id, 1);
+
+    const resOther = await request(app)
+      .get(`/orders/${bobOrderId}`)
+      .set("Authorization", `Bearer ${alice.token}`);
+    const resMissing = await request(app)
+      .get("/orders/999999")
+      .set("Authorization", `Bearer ${alice.token}`);
+
+    expect(resOther.status).toBe(404);
+    expect(resOther.body).toMatchObject({ success: false, code: "ORDER_NOT_FOUND" });
+    // Giống hệt từng chữ: không lộ "đơn có tồn tại nhưng không phải của bạn"
+    expect(resOther.body).toEqual(resMissing.body);
+  });
+
+  // 5.2: where có userId → B không huỷ được đơn của A (IDOR), và không hoàn kho
+  it("does not let another user cancel the order", async () => {
+    const alice = await registerAndLogin("alice@test.com");
+    const bob = await registerAndLogin("bob@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    const aliceOrderId = await placeOrder(alice.userId, alice.token, tea.id, 2); // kho 10 → 8
+
+    const res = await request(app)
+      .post(`/orders/${aliceOrderId}/cancel`)
+      .set("Authorization", `Bearer ${bob.token}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe("ORDER_NOT_FOUND");
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: aliceOrderId } });
+    expect(order.status).toBe("PENDING");
+    expect(await getStock(tea.id)).toBe(8);
+  });
+
+  // 5.2: chỉ huỷ được khi PENDING. Đơn đang giao → 409, kho không đổi.
+  // Đổi status thẳng bằng prisma: test này kiểm tra khách huỷ, không kiểm tra API admin
+  it("returns 409 when cancelling a SHIPPING order and keeps stock", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    const orderId = await placeOrder(userId, token, tea.id, 2); // kho 10 → 8
+    await prisma.order.update({ where: { id: orderId }, data: { status: "SHIPPING" } });
+
+    const res = await request(app).post(`/orders/${orderId}/cancel`).set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("ORDER_NOT_CANCELLABLE");
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    expect(order.status).toBe("SHIPPING");
+    expect(await getStock(tea.id)).toBe(8);
+  });
+
+  // 5.2: huỷ PENDING → hoàn kho đúng một lần; huỷ lại → 409, kho không cộng thêm
+  it("cancels a PENDING order, restores stock once, and rejects a second cancel", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    const orderId = await placeOrder(userId, token, tea.id, 2); // kho 10 → 8
+
+    const first = await request(app).post(`/orders/${orderId}/cancel`).set("Authorization", `Bearer ${token}`);
+    expect(first.status).toBe(200);
+    expect(first.body.data.status).toBe("CANCELLED");
+    expect(await getStock(tea.id)).toBe(10);
+
+    const second = await request(app).post(`/orders/${orderId}/cancel`).set("Authorization", `Bearer ${token}`);
+    expect(second.status).toBe(409);
+    expect(second.body.code).toBe("ORDER_NOT_CANCELLABLE");
+    expect(await getStock(tea.id)).toBe(10);
+  });
+});
