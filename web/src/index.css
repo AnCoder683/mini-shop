@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f6f6f4; color: #222; }
+button { cursor: pointer; padding: 6px 12px; border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+button.primary { background: #1f6f4a; color: #fff; border-color: #1f6f4a; }
+input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+.container { max-width: 960px; margin: 0 auto; padding: 16px; }
+.header { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #ddd; flex-wrap: wrap; }
+.header nav { display: flex; gap: 4px; }
+.header .user { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.tab { border: none; background: none; }
+.tab.active { background: #e3efe8; font-weight: 600; }
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.auth { max-width: 360px; margin: 80px auto; background: #fff; padding: 24px; border-radius: 10px; }
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.error { color: #b42318; }
+.notice { color: #1f6f4a; }
+.muted { color: #777; font-size: 13px; }
+.search { display: flex; gap: 8px; margin-bottom: 12px; }
+.search input { flex: 1; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.card { background: #fff; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.card img { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; }
+.card-name { font-weight: 600; }
+.price { font-weight: 600; }
+.pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 16px 0; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+tr.inactive td { color: #999; }
+.qty { width: 70px; }
+.total { font-size: 18px; font-weight: 600; }
+.order { background: #fff; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.order-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.order ul { margin: 8px 0 0; }
+.status { padding: 2px 8px; border-radius: 10px; font-size: 13px; }
+.status-PENDING { background: #fff4d6; }
+.status-SHIPPING { background: #dbeafe; }
+.status-DONE { background: #dcfce7; }
+.status-CANCELLED { background: #eee; color: #777; }
