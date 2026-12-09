@@ -224,13 +224,15 @@ function AdminProductRow({ product, onUpdate }: RowProps) {
         <input className="qty" type="number" min={0} step={1} value={stock} onChange={(e) => setStock(e.target.value)} />
       </td>
       <td>{product.isActive ? "Đang bán" : "Đã ẩn"}</td>
-      <td className="actions">
-        <button onClick={save} disabled={!changed}>
-          Lưu
-        </button>
-        <button onClick={() => onUpdate(product.id, { isActive: !product.isActive })}>
-          {product.isActive ? "Ẩn" : "Hiện"}
-        </button>
+      <td>
+        <div className="actions">
+          <button onClick={save} disabled={!changed}>
+            Lưu
+          </button>
+          <button onClick={() => onUpdate(product.id, { isActive: !product.isActive })}>
+            {product.isActive ? "Ẩn" : "Hiện"}
+          </button>
+        </div>
       </td>
     </tr>
   );

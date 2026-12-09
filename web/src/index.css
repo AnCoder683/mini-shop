@@ -39,6 +39,9 @@ tr.inactive td { color: #999; }
 .status-DONE { background: #dcfce7; }
 .status-CANCELLED { background: #eee; color: #777; }
 .admin-form { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 2fr auto; gap: 8px; margin-bottom: 12px; }
+.admin-form input { min-width: 0; }
+.admin-form button { white-space: nowrap; }
+td { vertical-align: middle; }
 .qty.wide { width: 110px; }
 .actions { display: flex; gap: 4px; }
 select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
