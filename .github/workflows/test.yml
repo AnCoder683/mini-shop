@@ -1,0 +1,23 @@
+# Chạy test mỗi lần push lên GitHub
+name: Test
+
+on: push
+
+jobs:
+  test:
+    # Máy ảo Ubuntu trống, GitHub cấp mới cho mỗi lần chạy
+    runs-on: ubuntu-latest
+
+    steps:
+      # Tải code của repo về máy ảo
+      - uses: actions/checkout@v5
+
+      # Cài Node 22, giống máy local
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Cài đúng phiên bản trong package-lock.json
+      - run: npm ci
+
+      - run: npm test
