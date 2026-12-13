@@ -46,4 +46,7 @@ jobs:
       # Cài đúng phiên bản trong package-lock.json
       - run: npm ci
 
+      # Tạo Prisma client vào src/generated (bị gitignore, máy CI không có)
+      - run: npx prisma generate
+
       - run: npm test
