@@ -8,6 +8,13 @@ jobs:
     # Máy ảo Ubuntu trống, GitHub cấp mới cho mỗi lần chạy
     runs-on: ubuntu-latest
 
+    # Thay cho file .env.test (bị gitignore, máy CI không có).
+    # Giá trị chỉ dùng để test, không phải secret thật.
+    # DB tên phải có đuôi _test, nếu không tests/global-setup.ts sẽ chặn.
+    env:
+      DATABASE_URL: postgresql://mini_shop:test_only_password@localhost:5432/mini_shop_test
+      JWT_ACCESS_SECRET: test_only_access_secret
+
     steps:
       # Tải code của repo về máy ảo
       - uses: actions/checkout@v5
