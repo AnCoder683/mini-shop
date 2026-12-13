@@ -15,6 +15,25 @@ jobs:
       DATABASE_URL: postgresql://mini_shop:test_only_password@localhost:5432/mini_shop_test
       JWT_ACCESS_SECRET: test_only_access_secret
 
+    # Postgres chạy kèm trong lúc job chạy (giống `docker compose up` ở máy local).
+    # User / mật khẩu / tên DB phải khớp DATABASE_URL ở trên.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mini_shop
+          POSTGRES_PASSWORD: test_only_password
+          POSTGRES_DB: mini_shop_test
+        # Mở cổng 5432 của container ra máy CI → localhost:5432
+        ports:
+          - 5432:5432
+        # Đợi Postgres sẵn sàng nhận kết nối rồi mới chạy các bước bên dưới
+        options: >-
+          --health-cmd "pg_isready -U mini_shop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       # Tải code của repo về máy ảo
       - uses: actions/checkout@v5
