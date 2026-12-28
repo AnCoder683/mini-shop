@@ -119,6 +119,36 @@ describe("POST /orders", () => {
     // Người thua vẫn còn giỏ (giao dịch của họ bị rollback)
     expect(await prisma.cartItem.count()).toBe(1);
   });
+
+  // C1: khách bấm Đặt hàng 2 lần thật nhanh → 2 request cùng lúc cho CÙNG một giỏ.
+  // Kho 10 là cố ý còn nhiều: nếu kho chỉ đủ 1 đơn thì bước trừ kho đã chặn đơn thứ hai, che mất lỗi
+  it("creates only one order when the same cart is submitted twice at once", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    await prisma.cartItem.create({ data: { userId, productId: tea.id, quantity: 2 } });
+
+    // Mở sẵn 2 kết nối DB. Không có bước này thì request thứ hai có lúc phải chờ mở kết nối,
+    // tới muộn sau khi đơn đầu đã xong → test lúc đỏ lúc xanh
+    await Promise.all([prisma.$queryRaw`SELECT 1`, prisma.$queryRaw`SELECT 1`]);
+
+    const responses = await Promise.all([
+      request(app).post("/orders").set("Authorization", `Bearer ${token}`),
+      request(app).post("/orders").set("Authorization", `Bearer ${token}`),
+    ]);
+
+    // Một giỏ → một đơn, kho chỉ trừ một lần (10 → 8), giỏ rỗng
+    expect(await prisma.order.count({ where: { userId } })).toBe(1);
+    const teaAfter = await prisma.product.findUniqueOrThrow({ where: { id: tea.id } });
+    expect(teaAfter.stock).toBe(8);
+    expect(await prisma.cartItem.count({ where: { userId } })).toBe(0);
+
+    // Không biết request nào thắng → chỉ đếm: đúng 1 request được báo đặt thành công
+    const successes = responses.filter((res) => res.status === 201);
+    expect(successes).toHaveLength(1);
+    const failures = responses.filter((res) => res.status !== 201);
+    // Thường là CART_CHANGED (hai request chen nhau); tới muộn hẳn sau khi giỏ đã rỗng thì là CART_EMPTY
+    expect(["CART_CHANGED", "CART_EMPTY"]).toContain(failures[0].body.code);
+  });
 });
 
 // Đặt 1 đơn PENDING qua API thật (giỏ → POST /orders) để kho bị trừ đúng như khi khách đặt

@@ -79,15 +79,16 @@ sản phẩm không có trong giỏ của mình (kể cả nằm trong giỏ ng�
 
 | Method | Path | Ai gọi | Body | Thành công | Lỗi |
 |---|---|---|---|---|---|
-| POST | `/orders` | đã đăng nhập | — | 201 + đơn | 400 `CART_EMPTY`, 401, 409 `PRODUCT_UNAVAILABLE` / `INSUFFICIENT_STOCK` |
+| POST | `/orders` | đã đăng nhập | — | 201 + đơn | 400 `CART_EMPTY`, 401, 409 `PRODUCT_UNAVAILABLE` / `INSUFFICIENT_STOCK` / `CART_CHANGED` |
 | GET | `/orders/me` | đã đăng nhập | `page, pageSize` | 200 + meta (đơn của mình, mới nhất trước) | 400, 401 |
 | GET | `/orders/:id` | đã đăng nhập | — | 200 + đơn | 400, 401, 404 `ORDER_NOT_FOUND` (không có hoặc của người khác) |
 | POST | `/orders/:id/cancel` | đã đăng nhập | — | 200 + đơn `CANCELLED`, hoàn kho | 400, 401, 404 `ORDER_NOT_FOUND`, 409 `ORDER_NOT_CANCELLABLE` |
 | GET | `/admin/orders` | ADMIN | `page, pageSize, status?` | 200 + meta (mọi đơn, kèm `user`) | 400, 401, 403 |
 | PATCH | `/admin/orders/:id/status` | ADMIN | `status` | 200 + đơn (sang `CANCELLED` thì hoàn kho) | 400, 401, 403, 404 `ORDER_NOT_FOUND`, 409 `INVALID_STATUS_TRANSITION` |
 
-Đơn tạo từ giỏ của user trong token: tạo `Order` + `OrderItem` → trừ kho → xoá giỏ. Client không gửi gì;
+Đơn tạo từ giỏ của user trong token: xoá giỏ → tạo `Order` + `OrderItem` → trừ kho, trong một transaction. Client không gửi gì;
 tên và giá chép từ sản phẩm lúc đặt (snapshot), `total` do server cộng. Giỏ có món đã ẩn → 409, không tạo đơn.
+Một giỏ chỉ tạo một đơn: hai request cùng lúc thì một cái 201, cái kia 409 `CART_CHANGED`.
 
 Đơn = `{ id, status, total, createdAt, items: [{ productId, name, price, quantity }] }`, `status` mới tạo là `PENDING`.
 

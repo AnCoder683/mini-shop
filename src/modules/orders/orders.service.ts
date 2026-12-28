@@ -19,13 +19,14 @@ const orderSelect = {
 // Đặt hàng từ giỏ của user (userId từ token). Client không gửi gì: món, số lượng lấy từ giỏ,
 // tên + giá lấy từ Product, total tự cộng → không tin price/total client gửi lên.
 //
-// 4.3: phần đọc/kiểm tra giỏ chạy ngoài transaction (chỉ đọc). Phần ghi (tạo đơn, trừ kho, xoá giỏ)
+// 4.3: phần đọc/kiểm tra giỏ chạy ngoài transaction (chỉ đọc). Phần ghi (xoá giỏ, tạo đơn, trừ kho)
 // bọc trong prisma.$transaction → lỗi giữa chừng thì không có gì được lưu.
 export async function createOrder(userId: number) {
   const cartRows = await prisma.cartItem.findMany({
     where: { userId },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
+      id: true,
       productId: true,
       quantity: true,
       product: { select: { name: true, price: true, isActive: true } },
@@ -45,8 +46,10 @@ export async function createOrder(userId: number) {
 
   // Snapshot: chép tên + giá HIỆN TẠI của Product vào OrderItem; total cộng từ chính các dòng này
   const items: { productId: number; name: string; price: number; quantity: number }[] = [];
+  const cartItemIds: number[] = [];
   let total = 0;
   for (const row of cartRows) {
+    cartItemIds.push(row.id);
     items.push({
       productId: row.productId,
       name: row.product.name,
@@ -60,13 +63,22 @@ export async function createOrder(userId: number) {
   // hễ có throw ở bất kỳ đâu bên trong → ROLLBACK, DB như chưa chạy gì.
   // Bên trong phải dùng `tx`, không dùng `prisma` (dùng `prisma` là chạy ngoài transaction, tự commit ngay).
   const order = await prisma.$transaction(async (tx) => {
-    // Bước 1: tạo đơn + các OrderItem (1 lệnh create lồng nhau)
+    // Bước 1: xoá giỏ, làm TRƯỚC để giỏ chỉ dùng được một lần.
+    // Bấm Đặt hàng 2 lần: cả hai request đều đã đọc thấy giỏ ở trên. Request sau chờ request trước COMMIT,
+    // rồi xoá được 0 dòng → số dòng không khớp → throw, không tạo đơn thứ hai.
+    // Xoá theo id đã đọc, không theo userId: món vừa thêm ở tab khác không có trong đơn nên phải còn trong giỏ
+    const deleted = await tx.cartItem.deleteMany({ where: { id: { in: cartItemIds } } });
+    if (deleted.count !== cartRows.length) {
+      throw new HttpError(409, "CART_CHANGED", "Your cart has changed, please review it and try again");
+    }
+
+    // Bước 2: tạo đơn + các OrderItem (1 lệnh create lồng nhau)
     const createdOrder = await tx.order.create({
       data: { userId, total, items: { create: items } },
       select: orderSelect,
     });
 
-    // Bước 2: trừ kho từng món. Điều kiện "còn đủ hàng" nằm NGAY TRONG câu UPDATE
+    // Bước 3: trừ kho từng món. Điều kiện "còn đủ hàng" nằm NGAY TRONG câu UPDATE
     // (WHERE id = ? AND stock >= quantity), không đọc stock ra rồi so trong code.
     for (const item of items) {
       const result = await tx.product.updateMany({
@@ -78,9 +90,6 @@ export async function createOrder(userId: number) {
         throw new HttpError(409, "INSUFFICIENT_STOCK", `Not enough stock for "${item.name}"`);
       }
     }
-
-    // Bước 3: xoá giỏ
-    await tx.cartItem.deleteMany({ where: { userId } });
 
     return createdOrder;
   });
