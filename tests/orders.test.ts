@@ -8,6 +8,7 @@ import { prisma } from "../src/db";
 beforeEach(async () => {
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
+  await prisma.voucher.deleteMany();
   await prisma.cartItem.deleteMany();
   await prisma.product.deleteMany();
   await prisma.refreshToken.deleteMany();
@@ -234,6 +235,171 @@ describe("GET /orders/:id and POST /orders/:id/cancel (5.4)", () => {
     const second = await request(app).post(`/orders/${orderId}/cancel`).set("Authorization", `Bearer ${token}`);
     expect(second.status).toBe(409);
     expect(second.body.code).toBe("ORDER_NOT_CANCELLABLE");
+    expect(await getStock(tea.id)).toBe(10);
+  });
+});
+
+const ONE_DAY = 24 * 60 * 60 * 1000;
+
+// Mặc định: giảm 10.000đ, còn hạn 1 ngày
+async function createVoucher(code: string, remainingUses: number, discountAmount = 10000) {
+  const expiresAt = new Date(Date.now() + ONE_DAY);
+  return prisma.voucher.create({ data: { code, discountAmount, remainingUses, expiresAt } });
+}
+
+async function getRemainingUses(code: string) {
+  const voucher = await prisma.voucher.findUniqueOrThrow({ where: { code } });
+  return voucher.remainingUses;
+}
+
+function orderWithVoucher(token: string, voucherCode: string) {
+  return request(app).post("/orders").set("Authorization", `Bearer ${token}`).send({ voucherCode });
+}
+
+describe("POST /orders with voucherCode (C2)", () => {
+  it("applies the voucher, ignoring case and surrounding spaces", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    await prisma.cartItem.create({ data: { userId, productId: tea.id, quantity: 2 } });
+    await createVoucher("SALE10", 5);
+
+    const res = await orderWithVoucher(token, "  sale10 ");
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ total: 50000, voucherCode: "SALE10", discountAmount: 10000 });
+    // Đọc lại DB: đơn lưu đúng mã + số tiền giảm, mã mất 1 lượt
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: res.body.data.id } });
+    expect(order).toMatchObject({ total: 50000, voucherCode: "SALE10", discountAmount: 10000 });
+    expect(await getRemainingUses("SALE10")).toBe(4);
+  });
+
+  it("never makes the total negative", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    await prisma.cartItem.create({ data: { userId, productId: tea.id, quantity: 1 } });
+    await createVoucher("BIG", 5, 50000);
+
+    const res = await orderWithVoucher(token, "BIG");
+
+    expect(res.status).toBe(201);
+    // Chỉ giảm thật 30.000, không phải 50.000
+    expect(res.body.data).toMatchObject({ total: 0, discountAmount: 30000 });
+  });
+
+  it("rejects missing, expired and sold-out vouchers without changing anything", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    await prisma.cartItem.create({ data: { userId, productId: tea.id, quantity: 2 } });
+    await createVoucher("EXPIRED", 5);
+    await prisma.voucher.update({ where: { code: "EXPIRED" }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await createVoucher("EMPTY", 0);
+
+    const cases = [
+      { voucherCode: "NOTFOUND", expectedCode: "VOUCHER_INVALID" },
+      { voucherCode: "EXPIRED", expectedCode: "VOUCHER_INVALID" },
+      { voucherCode: "EMPTY", expectedCode: "VOUCHER_SOLD_OUT" },
+    ];
+    for (const testCase of cases) {
+      const res = await orderWithVoucher(token, testCase.voucherCode);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe(testCase.expectedCode);
+    }
+
+    expect(await prisma.order.count()).toBe(0);
+    expect(await getStock(tea.id)).toBe(10);
+    expect(await prisma.cartItem.count({ where: { userId } })).toBe(1);
+    expect(await getRemainingUses("EXPIRED")).toBe(5);
+    expect(await getRemainingUses("EMPTY")).toBe(0);
+  });
+
+  it("returns 400 for a blank voucherCode", async () => {
+    const { token } = await registerAndLogin("buyer@test.com");
+    const res = await orderWithVoucher(token, "   ");
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  // Mã bị trừ lượt TRƯỚC, rồi mới tới trừ kho → hết hàng thì lượt phải quay về nhờ rollback
+  it("does not consume the voucher when stock is insufficient", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 1);
+    await prisma.cartItem.create({ data: { userId, productId: tea.id, quantity: 2 } });
+    await createVoucher("SALE10", 5);
+
+    const res = await orderWithVoucher(token, "SALE10");
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("INSUFFICIENT_STOCK");
+    expect(await getRemainingUses("SALE10")).toBe(5);
+  });
+
+  // Kho 10 là cố ý còn nhiều: thứ duy nhất hai khách tranh nhau là lượt cuối của mã
+  it("lets only one of two concurrent customers take the last use", async () => {
+    const alice = await registerAndLogin("alice@test.com");
+    const bob = await registerAndLogin("bob@test.com");
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    await prisma.cartItem.create({ data: { userId: alice.userId, productId: tea.id, quantity: 1 } });
+    await prisma.cartItem.create({ data: { userId: bob.userId, productId: tea.id, quantity: 1 } });
+    await createVoucher("LAST", 1);
+    // Mở sẵn 2 kết nối DB để hai request chạy chen nhau thật (xem test C1)
+    await Promise.all([prisma.$queryRaw`SELECT 1`, prisma.$queryRaw`SELECT 1`]);
+
+    const responses = await Promise.all([
+      orderWithVoucher(alice.token, "LAST"),
+      orderWithVoucher(bob.token, "LAST"),
+    ]);
+
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 409]);
+    const loser = responses.find((res) => res.status === 409);
+    expect(loser?.body.code).toBe("VOUCHER_SOLD_OUT");
+    expect(await getRemainingUses("LAST")).toBe(0);
+    // Người thua: không có đơn, không mất kho, còn nguyên giỏ
+    expect(await prisma.order.count()).toBe(1);
+    expect(await getStock(tea.id)).toBe(9);
+    expect(await prisma.cartItem.count()).toBe(1);
+  });
+
+  // 3 kiểu huỷ: khách, admin, cả hai cùng lúc. Cùng lúc thì chỉ 1 bên huỷ được → lượt và kho chỉ trả một lần
+  it("returns the voucher use exactly once, whether customer, admin or both cancel", async () => {
+    const { userId, token } = await registerAndLogin("buyer@test.com");
+    // role nằm trong token → nâng quyền xong phải đăng nhập lại
+    const { userId: adminId } = await registerAndLogin("admin@test.com");
+    await prisma.user.update({ where: { id: adminId }, data: { role: "ADMIN" } });
+    const login = await request(app).post("/auth/login").send({ email: "admin@test.com", password: "password123" });
+    const adminToken = login.body.data.accessToken as string;
+
+    const tea = await createProduct("TEA", "Trà xanh", 30000, 10);
+    await createVoucher("SALE10", 5);
+    const customerCancel = (orderId: number) =>
+      request(app).post(`/orders/${orderId}/cancel`).set("Authorization", `Bearer ${token}`);
+    const adminCancel = (orderId: number) =>
+      request(app)
+        .patch(`/admin/orders/${orderId}/status`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ status: "CANCELLED" });
+    async function placeVoucherOrder() {
+      await prisma.cartItem.create({ data: { userId, productId: tea.id, quantity: 2 } });
+      const res = await orderWithVoucher(token, "SALE10").expect(201);
+      expect(await getRemainingUses("SALE10")).toBe(4);
+      return res.body.data.id as number;
+    }
+
+    // Chỉ khách huỷ, rồi huỷ lại lần nữa
+    const order1 = await placeVoucherOrder();
+    expect((await customerCancel(order1)).status).toBe(200);
+    expect((await customerCancel(order1)).status).toBe(409);
+    expect(await getRemainingUses("SALE10")).toBe(5);
+
+    // Chỉ admin huỷ
+    const order2 = await placeVoucherOrder();
+    expect((await adminCancel(order2)).status).toBe(200);
+    expect(await getRemainingUses("SALE10")).toBe(5);
+
+    // Cả hai huỷ cùng lúc
+    const order3 = await placeVoucherOrder();
+    const both = await Promise.all([customerCancel(order3), adminCancel(order3)]);
+    expect(both.map((res) => res.status).sort()).toEqual([200, 409]);
+    expect(await getRemainingUses("SALE10")).toBe(5);
     expect(await getStock(tea.id)).toBe(10);
   });
 });

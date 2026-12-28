@@ -9,6 +9,8 @@ const orderSelect = {
   id: true,
   status: true,
   total: true,
+  voucherCode: true,
+  discountAmount: true,
   createdAt: true,
   items: {
     select: { productId: true, name: true, price: true, quantity: true },
@@ -16,12 +18,12 @@ const orderSelect = {
   },
 } as const;
 
-// Đặt hàng từ giỏ của user (userId từ token). Client không gửi gì: món, số lượng lấy từ giỏ,
+// Đặt hàng từ giỏ của user (userId từ token). Client chỉ gửi mã giảm giá (nếu có): món, số lượng lấy từ giỏ,
 // tên + giá lấy từ Product, total tự cộng → không tin price/total client gửi lên.
 //
-// 4.3: phần đọc/kiểm tra giỏ chạy ngoài transaction (chỉ đọc). Phần ghi (xoá giỏ, tạo đơn, trừ kho)
+// 4.3: phần đọc/kiểm tra giỏ chạy ngoài transaction (chỉ đọc). Phần ghi (xoá giỏ, dùng mã, tạo đơn, trừ kho)
 // bọc trong prisma.$transaction → lỗi giữa chừng thì không có gì được lưu.
-export async function createOrder(userId: number) {
+export async function createOrder(userId: number, voucherCode?: string) {
   const cartRows = await prisma.cartItem.findMany({
     where: { userId },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -59,7 +61,7 @@ export async function createOrder(userId: number) {
     total += row.product.price * row.quantity;
   }
 
-  // 3 bước ghi nằm chung 1 transaction: chỉ COMMIT khi hàm bên trong chạy xong,
+  // Các bước ghi nằm chung 1 transaction: chỉ COMMIT khi hàm bên trong chạy xong,
   // hễ có throw ở bất kỳ đâu bên trong → ROLLBACK, DB như chưa chạy gì.
   // Bên trong phải dùng `tx`, không dùng `prisma` (dùng `prisma` là chạy ngoài transaction, tự commit ngay).
   const order = await prisma.$transaction(async (tx) => {
@@ -72,13 +74,30 @@ export async function createOrder(userId: number) {
       throw new HttpError(409, "CART_CHANGED", "Your cart has changed, please review it and try again");
     }
 
-    // Bước 2: tạo đơn + các OrderItem (1 lệnh create lồng nhau)
+    // Bước 2: dùng mã giảm giá (nếu có). Lỗi ở đây hoặc ở bước sau → rollback, lượt của mã cũng quay về
+    let voucherId: number | null = null;
+    let discountAmount = 0;
+    if (voucherCode) {
+      const voucher = await takeVoucherUse(tx, voucherCode);
+      voucherId = voucher.id;
+      // Không giảm quá tiền hàng → tổng sau giảm không âm
+      discountAmount = Math.min(voucher.discountAmount, total);
+    }
+
+    // Bước 3: tạo đơn + các OrderItem (1 lệnh create lồng nhau)
     const createdOrder = await tx.order.create({
-      data: { userId, total, items: { create: items } },
+      data: {
+        userId,
+        total: total - discountAmount,
+        voucherId,
+        voucherCode,
+        discountAmount,
+        items: { create: items },
+      },
       select: orderSelect,
     });
 
-    // Bước 3: trừ kho từng món. Điều kiện "còn đủ hàng" nằm NGAY TRONG câu UPDATE
+    // Bước 4: trừ kho từng món. Điều kiện "còn đủ hàng" nằm NGAY TRONG câu UPDATE
     // (WHERE id = ? AND stock >= quantity), không đọc stock ra rồi so trong code.
     for (const item of items) {
       const result = await tx.product.updateMany({
@@ -95,6 +114,26 @@ export async function createOrder(userId: number) {
   });
 
   return order;
+}
+
+// Trừ 1 lượt của mã. Giống trừ kho: điều kiện "còn hạn, còn lượt" nằm NGAY TRONG câu UPDATE
+// → 2 khách cùng dùng lượt cuối thì chỉ 1 người có count = 1
+async function takeVoucherUse(tx: Prisma.TransactionClient, code: string) {
+  const now = new Date();
+  const result = await tx.voucher.updateMany({
+    where: { code, expiresAt: { gt: now }, remainingUses: { gt: 0 } },
+    data: { remainingUses: { decrement: 1 } },
+  });
+
+  const voucher = await tx.voucher.findUnique({ where: { code } });
+  // Hết hạn xét trước hết lượt: mã vừa hết hạn vừa hết lượt → VOUCHER_INVALID
+  if (!voucher || voucher.expiresAt <= now) {
+    throw new HttpError(409, "VOUCHER_INVALID", "Voucher does not exist or has expired");
+  }
+  if (result.count === 0) {
+    throw new HttpError(409, "VOUCHER_SOLD_OUT", "Voucher has no uses left");
+  }
+  return voucher;
 }
 
 // Đơn của tôi: chỉ lọc theo userId từ token → không bao giờ thấy đơn người khác.
@@ -163,6 +202,7 @@ export async function cancelMyOrder(userId: number, orderId: number) {
       );
     }
 
+    await restoreVoucherUse(tx, orderId);
     await restoreStock(tx, orderId);
   });
 
@@ -184,6 +224,20 @@ async function restoreStock(tx: Prisma.TransactionClient, orderId: number) {
       data: { stock: { increment: item.quantity } },
     });
   }
+}
+
+// Trả lại 1 lượt cho mã của đơn vừa huỷ (đơn không dùng mã thì bỏ qua). Mã đã hết hạn vẫn trả.
+// Chỉ gọi SAU khi updateMany đổi status có count = 1 → mỗi đơn chỉ trả lượt đúng một lần.
+// Gọi TRƯỚC restoreStock: cùng thứ tự mã → kho như lúc đặt hàng, để đặt và huỷ cùng lúc không chờ lẫn nhau
+async function restoreVoucherUse(tx: Prisma.TransactionClient, orderId: number) {
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { voucherId: true } });
+  if (order.voucherId === null) {
+    return;
+  }
+  await tx.voucher.update({
+    where: { id: order.voucherId },
+    data: { remainingUses: { increment: 1 } },
+  });
 }
 
 // ---------- Admin (5.3) ----------
@@ -259,6 +313,7 @@ export async function updateOrderStatus(orderId: number, newStatus: OrderStatus)
     }
 
     if (newStatus === "CANCELLED") {
+      await restoreVoucherUse(tx, orderId);
       await restoreStock(tx, orderId);
     }
   });

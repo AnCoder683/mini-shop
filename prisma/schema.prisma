@@ -94,20 +94,43 @@ enum OrderStatus {
   CANCELLED
 }
 
+// Mã giảm giá. Chưa có API quản lý, tạo thẳng bằng Prisma
+model Voucher {
+  id             Int      @id @default(autoincrement())
+  // Luôn lưu dạng viết hoa, không khoảng trắng hai đầu (giống Product.sku):
+  // mã khách nhập được Zod viết hoa trước khi tìm, lưu chữ thường thì sẽ không tìm thấy
+  code           String   @unique
+  // Số tiền giảm, đơn vị: đồng
+  discountAmount Int
+  remainingUses  Int
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  orders Order[]
+}
+
 model Order {
-  id        Int         @id @default(autoincrement())
-  userId    Int
-  status    OrderStatus @default(PENDING)
+  id             Int         @id @default(autoincrement())
+  userId         Int
+  status         OrderStatus @default(PENDING)
   // Đơn vị: đồng. Lưu sẵn vì sau khi đặt không bao giờ đổi (giá đã chép vào OrderItem);
-  // giỏ thì không lưu vì giá sống. Phải = tổng price × quantity của các OrderItem, không lấy từ client
-  total     Int
-  createdAt DateTime    @default(now())
+  // giỏ thì không lưu vì giá sống. Phải = tổng price × quantity của các OrderItem − discountAmount, không lấy từ client
+  total          Int
+  // Mã đã dùng: voucherId để trả lượt khi huỷ, voucherCode + discountAmount CHÉP lúc đặt (như OrderItem).
+  // discountAmount là số tiền giảm THẬT: đơn 30.000 dùng mã 50.000 thì chỉ giảm 30.000
+  voucherId      Int?
+  voucherCode    String?
+  discountAmount Int         @default(0)
+  createdAt      DateTime    @default(now())
   // Lần sửa cuối (vd đổi status), không phải lịch sử từng lần đổi
-  updatedAt DateTime    @updatedAt
+  updatedAt      DateTime    @updatedAt
 
   // Restrict: user đã có đơn thì DB không cho xoá, vì đơn là bằng chứng mua hàng
-  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  items OrderItem[]
+  user    User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // Restrict: mã đã có đơn dùng thì không xoá được
+  voucher Voucher?    @relation(fields: [voucherId], references: [id], onDelete: Restrict)
+  items   OrderItem[]
 }
 
 // Snapshot lúc đặt hàng: name và price CHÉP từ Product, sau đó Product đổi thế nào đơn cũng giữ nguyên

@@ -6,6 +6,14 @@ export const orderIdParamsSchema = z.object({
   id: positiveIntString(2_147_483_647),
 });
 
+// Body của POST /orders. Client cũ không gửi body → req.body là undefined → dùng {} (đặt hàng không mã).
+// trim + viết hoa: " sale10 " và "SALE10" là cùng một mã. Chuỗi rỗng → 400
+export const createOrderSchema = z
+  .object({
+    voucherCode: z.string().trim().toUpperCase().min(1).max(50).optional(),
+  })
+  .default({});
+
 // Không gửi thì dùng mặc định; gửi SAI ("?page=abc") thì 400, giống danh sách sản phẩm
 export const listMyOrdersQuerySchema = z.object({
   page: positiveIntString(1_000_000).default(1),

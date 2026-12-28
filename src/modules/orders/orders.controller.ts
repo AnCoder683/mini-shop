@@ -4,9 +4,10 @@ import * as ordersService from "./orders.service";
 
 // userId luôn lấy từ token (req.user), không từ URL/body: không xem/đặt được đơn của người khác
 
-// Không đọc req.body: đơn tạo từ giỏ của user trong token
+// Body chỉ có voucherCode (không bắt buộc), đã qua validate(createOrderSchema) ở router.
+// Món và giá không lấy từ body: đơn tạo từ giỏ của user trong token
 export async function createOrder(req: Request, res: Response) {
-  const order = await ordersService.createOrder(req.user!.id);
+  const order = await ordersService.createOrder(req.user!.id, req.body.voucherCode);
   return res.status(201).json({ success: true, data: order });
 }
 
